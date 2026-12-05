@@ -19,7 +19,7 @@ cd "$HOME"
 mv "$OLD" "$NEW"
 cd "$NEW"
 rm -rf .venv                       # it remembers its old folder; setup makes a new one
-if git ls-remote https://github.com/likhith05072002/lysify.git >/dev/null 2>&1; then
+if GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=true git ls-remote https://github.com/likhith05072002/lysify.git >/dev/null 2>&1; then
   git remote set-url origin https://github.com/likhith05072002/lysify.git
 fi
 bash deploy/setup_pi.sh
