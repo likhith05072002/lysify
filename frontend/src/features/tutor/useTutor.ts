@@ -75,7 +75,7 @@ export function useTutor(documentId: string, lessonId: string | null, sentenceId
       } catch (error) {
         if (controller.signal.aborted) update(() => ({ status: 'stopped' }))
         else {
-          if (error instanceof ApiError && error.status === 402) window.dispatchEvent(new CustomEvent('lysifi:session', { detail: 'out_of_time' }))
+          if (error instanceof ApiError && error.status === 402) window.dispatchEvent(new CustomEvent('lysify:session', { detail: 'out_of_time' }))
           update(() => ({ status: 'error', error: error instanceof Error ? error.message : 'Something went wrong.' }))
         }
       }

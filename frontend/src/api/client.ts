@@ -15,8 +15,8 @@ function toError(status: number, body: unknown): ApiError {
   const err = (body as Partial<T.ApiErrorBody> | null)?.error
   const [code, message] = FALLBACK[status] ?? ['server_error', 'Something went wrong on our side. Please try again.']
   const error = new ApiError(status, err?.code ?? code, err?.message ?? message)
-  if (status === 401) window.dispatchEvent(new CustomEvent<SessionEvent>('lysifi:session', { detail: 'unauthorized' }))
-  if (status === 402) window.dispatchEvent(new CustomEvent<SessionEvent>('lysifi:session', { detail: 'out_of_time' }))
+  if (status === 401) window.dispatchEvent(new CustomEvent<SessionEvent>('lysify:session', { detail: 'unauthorized' }))
+  if (status === 402) window.dispatchEvent(new CustomEvent<SessionEvent>('lysify:session', { detail: 'out_of_time' }))
   return error
 }
 

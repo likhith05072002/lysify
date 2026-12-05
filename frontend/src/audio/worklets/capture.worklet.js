@@ -36,4 +36,4 @@ class CaptureProcessor extends AudioWorkletProcessor {
     return true
   }
 }
-registerProcessor('lysifi-capture', CaptureProcessor)
+registerProcessor('lysify-capture', CaptureProcessor)

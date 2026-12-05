@@ -19,4 +19,4 @@ html = re.sub(r'<link rel="stylesheet" crossorigin href="([^"]+)">', take_css, h
 html = html.replace('</head>', '<style>' + ''.join(css) + '</style></head>')
 head, tail = html.rsplit('</body>', 1)
 html = head + '<script type="module">' + ''.join(js) + '</script></body>' + tail
-(out / 'lysifi-preview.html').write_text(html.replace('/favicon.svg', icon))
+(out / 'lysify-preview.html').write_text(html.replace('/favicon.svg', icon))

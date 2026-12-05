@@ -11,7 +11,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const [sleepMinutes, setSleepMinutes] = useState<number | null>(null)
-  const [history, setHistory] = useStored<PlayerContextValue['history']>('lysifi-listening-history', [])
+  const [history, setHistory] = useStored<PlayerContextValue['history']>('lysify-listening-history', [])
   const me = useMe()
   const usage = useUsage()
   const loaded = useRef<Lesson | null>(null)

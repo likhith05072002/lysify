@@ -8,7 +8,7 @@ import type * as T from './types'
 
 const MB = 1024 * 1024
 const LIMITS: T.UploadLimits = { max_bytes: 50 * MB, max_pages: 600 }
-const STORE_KEY = 'lysifi-demo-v1'
+const STORE_KEY = 'lysify-demo-v1'
 const now = () => new Date().toISOString()
 const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms))
@@ -445,7 +445,7 @@ export function createMockApi(): Api {
       expireSession() {
         state.signedIn = false
         save()
-        window.dispatchEvent(new CustomEvent('lysifi:session', { detail: 'unauthorized' }))
+        window.dispatchEvent(new CustomEvent('lysify:session', { detail: 'unauthorized' }))
       },
       returningStudent,
       reset() {

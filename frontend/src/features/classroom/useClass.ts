@@ -41,7 +41,7 @@ function stored(key: string): Store {
     clear: () => { try { localStorage.removeItem(key) } catch { /* nothing saved */ } },
   }
 }
-const voiceStore = stored('lysifi.voice.v2') // v2: CAM++ fingerprints
+const voiceStore = stored('lysify.voice.v2') // v2: CAM++ fingerprints
 
 /** Start downloading the voice models early (they're cached after the first time). */
 let embedder: Embedder | null = null

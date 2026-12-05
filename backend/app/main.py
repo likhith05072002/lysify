@@ -23,13 +23,13 @@ from . import config, db, ingest, providers, study, usage, voices
 from .classroom import Classroom
 from .voice import Session
 
-log = logging.getLogger("lysifi")
+log = logging.getLogger("lysify")
 if not log.handlers:                               # app messages to the console
     _handler = logging.StreamHandler()
     _handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     log.addHandler(_handler)
     log.setLevel(logging.INFO)
-COOKIE, STATE_COOKIE = "lysifi_session", "lysifi_oauth"
+COOKIE, STATE_COOKIE = "lysify_session", "lysify_oauth"
 SESSION_DAYS = 30
 SSE = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
 SAMPLE = ("Why cells need ATP\n\nCells rarely pay for work with glucose directly. They use a small molecule "
@@ -203,7 +203,7 @@ async def test_sign_in(request: Request, name: str = Form(""), code: str = Form(
     if not name or not hmac.compare_digest(code.strip().encode(), config.TEST_ACCESS_CODE.encode()):
         _wrong_codes[who] = [*recent, time.monotonic()]
         return _code_page(return_to, "That code isn't right.", 401)
-    return _sign_in(f"{name.lower()}@test.lysifi", name, None, return_to)
+    return _sign_in(f"{name.lower()}@test.lysify", name, None, return_to)
 
 
 @api.get("/auth/google/callback")

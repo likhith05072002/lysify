@@ -173,7 +173,7 @@ async def process(user_id: str, doc_id: str, data: bytes, kind: str, password: s
             update("failed", 35, {"code": e.code, "message": e.message})
     except Exception:  # noqa: BLE001
         import logging
-        logging.getLogger("lysifi").exception("processing failed for %s", doc_id)
+        logging.getLogger("lysify").exception("processing failed for %s", doc_id)
         update("failed", 60, {"code": "processing_failed", "message": "Something went wrong. Try again."})
 
 

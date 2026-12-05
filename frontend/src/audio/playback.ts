@@ -17,7 +17,7 @@ export interface Playback {
 export async function createPlayback(): Promise<Playback> {
   const context = new AudioContext({ sampleRate: 24000 })
   await context.audioWorklet.addModule(workletUrl)
-  const node = new AudioWorkletNode(context, 'lysifi-playback', { outputChannelCount: [1] })
+  const node = new AudioWorkletNode(context, 'lysify-playback', { outputChannelCount: [1] })
   const volume = context.createGain()
   node.connect(volume).connect(context.destination)
   let level = 0

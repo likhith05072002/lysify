@@ -15,7 +15,13 @@ def _db() -> sqlite3.Connection:
     global _conn
     if _conn is None:
         config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-        _conn = sqlite3.connect(config.DATA_DIR / "lysifi.db", check_same_thread=False)
+        path, old = config.DATA_DIR / "lysify.db", config.DATA_DIR / "lysifi.db"
+        if old.exists() and not path.exists():          # renamed product: keep accounts and courses
+            for suffix in ("", "-wal", "-shm"):
+                part = old.with_name(old.name + suffix)
+                if part.exists():
+                    part.rename(path.with_name(path.name + suffix))
+        _conn = sqlite3.connect(path, check_same_thread=False)
         _conn.execute("PRAGMA journal_mode=WAL")
         _conn.execute("CREATE TABLE IF NOT EXISTS items (kind TEXT, id TEXT, user_id TEXT,"
                       " parent TEXT, data TEXT, created REAL, PRIMARY KEY (kind, id))")

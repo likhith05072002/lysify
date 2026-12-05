@@ -4,13 +4,13 @@ FastAPI server for the API and the built frontend, on one origin.
 
 ## Run locally
 
-    cd lysifi/frontend && npm ci && npm run build
+    cd lysify/frontend && npm ci && npm run build
     cd ../backend && pip install -r requirements.txt
     python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 Open http://localhost:8000. Tests: `python -m pytest tests`.
 
-## Settings (lysifi/.env)
+## Settings (lysify/.env)
 
 | Name | Purpose |
 |---|---|

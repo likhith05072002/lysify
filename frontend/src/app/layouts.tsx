@@ -30,8 +30,8 @@ export function RootLayout() {
         void navigate('/signin?expired=1')
       }
     }
-    window.addEventListener('lysifi:session', onSession)
-    return () => window.removeEventListener('lysifi:session', onSession)
+    window.addEventListener('lysify:session', onSession)
+    return () => window.removeEventListener('lysify:session', onSession)
   }, [navigate])
   return (
     <>
@@ -75,8 +75,8 @@ export function Authed() {
   const [outOfTime, setOutOfTime] = useState(false)
   useEffect(() => {
     const on = (event: Event) => (event as CustomEvent<SessionEvent>).detail === 'out_of_time' && setOutOfTime(true)
-    window.addEventListener('lysifi:session', on)
-    return () => window.removeEventListener('lysifi:session', on)
+    window.addEventListener('lysify:session', on)
+    return () => window.removeEventListener('lysify:session', on)
   }, [])
   return (
     <PlayerProvider>

@@ -1,9 +1,9 @@
-"""Settings from the environment, falling back to lysifi/.env."""
+"""Settings from the environment, falling back to lysify/.env."""
 import os
 import secrets
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]          # lysifi/
+ROOT = Path(__file__).resolve().parents[2]          # lysify/
 _env_file = ROOT / ".env"
 if _env_file.exists():
     for _line in _env_file.read_text(encoding="utf-8").splitlines():
@@ -21,7 +21,7 @@ LIVE_TTS_MODEL = env("LIVE_TTS_MODEL", "ResembleAI/chatterbox-turbo")
 # Set both to hexgrad/Kokoro-82M for faster starts and more voices, less expressive.
 LESSON_TTS_MODEL = env("LESSON_TTS_MODEL", "ResembleAI/chatterbox-turbo")
 
-DATA_DIR = Path(env("LYSIFI_DATA", str(ROOT / "backend" / "data")))
+DATA_DIR = Path(env("LYSIFY_DATA", str(ROOT / "backend" / "data")))
 DIST_DIR = ROOT / "frontend" / "dist"
 
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", "")

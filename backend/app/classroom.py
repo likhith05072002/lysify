@@ -34,7 +34,7 @@ UNFINISHED_ANSWER = 110 # ... or 4.4 s while they are answering a question
 NUDGE_S = 40.0          # a silent student hears one gentle nudge after this long
 MERGE_S = 6.0           # a second utterance this soon after a question continues it
 
-log = logging.getLogger("lysifi")
+log = logging.getLogger("lysify")
 
 # Speech-to-text spells the name many ways: Lysify, Lissify, LeSciFi, Lysophy, Halisophy.
 # So match its sound: greeting, then L, vowel, S/C/Z, vowel, F/PH, vowel.

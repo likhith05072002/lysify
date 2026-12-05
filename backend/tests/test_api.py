@@ -55,7 +55,7 @@ def test_signed_out_is_refused_with_the_contract_error_shape():
 
 def test_dev_login_is_local_only(monkeypatch):
     with TestClient(app) as c:
-        monkeypatch.setattr(config, "PUBLIC_URL", "https://lysifi.example")
+        monkeypatch.setattr(config, "PUBLIC_URL", "https://lysify.example")
         r = c.get("/api/auth/google/start", follow_redirects=False)
         assert r.headers["location"] == "/signin?error=1" and "set-cookie" not in r.headers
 

@@ -9,7 +9,7 @@ export async function startCapture(onFrame: (pcm: ArrayBuffer) => void): Promise
   })
   const context = new AudioContext()
   await context.audioWorklet.addModule(workletUrl)
-  const node = new AudioWorkletNode(context, 'lysifi-capture')
+  const node = new AudioWorkletNode(context, 'lysify-capture')
   context.createMediaStreamSource(stream).connect(node)
   let muted = false
   let level = 0

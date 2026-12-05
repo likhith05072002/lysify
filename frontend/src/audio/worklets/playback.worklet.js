@@ -93,4 +93,4 @@ class PlaybackProcessor extends AudioWorkletProcessor {
     return true
   }
 }
-registerProcessor('lysifi-playback', PlaybackProcessor)
+registerProcessor('lysify-playback', PlaybackProcessor)

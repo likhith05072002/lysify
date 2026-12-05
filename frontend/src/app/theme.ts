@@ -1,6 +1,6 @@
 import type { Profile } from '@/api'
 
-const KEY = 'lysifi-theme'
+const KEY = 'lysify-theme'
 const media = window.matchMedia('(prefers-color-scheme: dark)')
 
 export function storedTheme(): Profile['theme'] {

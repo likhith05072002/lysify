@@ -11,7 +11,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 from . import db, providers, study, usage
 
-log = logging.getLogger("lysifi")
+log = logging.getLogger("lysify")
 FRAME_S = 0.04            # the browser sends 40 ms frames of 16 kHz PCM16
 START_RMS = 0.015         # above this the student is speaking
 START_FRAMES = 3

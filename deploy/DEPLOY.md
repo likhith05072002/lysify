@@ -8,5 +8,5 @@
 3. On the Pi: `git clone` this repository, `bash deploy/setup_pi.sh`, add the DeepInfra key to `.env`, run it again.
 4. Tunnel: `cloudflared tunnel login` (pick this domain), then `bash deploy/tunnel.sh`.
 
-Updates: `bash deploy/update.sh`. Logs: `journalctl -u lysifi -f`.
+Updates: `bash deploy/update.sh`. Logs: `journalctl -u lysify -f`.
 Data (accounts, courses, uploads) is in `backend/data/`; back it up.

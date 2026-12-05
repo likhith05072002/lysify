@@ -8,7 +8,7 @@ PORT="${PORT:-8021}"
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' || { echo "Python 3.11 or newer is needed."; exit 1; }
 node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>20||(a===20&&b>=19)?0:1)' 2>/dev/null \
   || { echo "Node 20.19 or newer is needed (found: $(node -v 2>/dev/null || echo none))."; exit 1; }
-if ! systemctl is-active --quiet lysifi && ss -ltn | grep -q ":$PORT "; then
+if ! systemctl is-active --quiet lysify && ss -ltn | grep -q ":$PORT "; then
   echo "Port $PORT is in use. Run again with another one: PORT=8031 bash deploy/setup_pi.sh"; exit 1
 fi
 
@@ -32,7 +32,7 @@ if ! grep -q "^TEST_ACCESS_CODE=.\+" .env && ! grep -q "^GOOGLE_CLIENT_ID=.\+" .
 fi
 
 echo "== Service"
-sudo tee /etc/systemd/system/lysifi.service >/dev/null <<UNIT
+sudo tee /etc/systemd/system/lysify.service >/dev/null <<UNIT
 [Unit]
 Description=Lysify
 After=network-online.target
@@ -49,7 +49,7 @@ RestartSec=3
 WantedBy=multi-user.target
 UNIT
 sudo systemctl daemon-reload
-sudo systemctl enable --quiet lysifi
+sudo systemctl enable --quiet lysify
 
 missing=""
 for key in DEEPINFRA_API_KEY; do
@@ -60,9 +60,9 @@ if [ -n "$missing" ]; then
   echo "Fill these in $APP/.env, then run this script again:$missing"
   exit 0
 fi
-sudo systemctl restart lysifi
+sudo systemctl restart lysify
 sleep 3
 curl -fsS "http://127.0.0.1:$PORT/api/plans" >/dev/null && echo "Lysify is running on port $PORT." \
-  || { echo "It did not start. See: journalctl -u lysifi -n 50"; exit 1; }
+  || { echo "It did not start. See: journalctl -u lysify -n 50"; exit 1; }
 code="$(sed -n 's/^TEST_ACCESS_CODE=//p' .env)"
 [ -z "$code" ] || echo "Access code for testers: $code"
