@@ -1,6 +1,6 @@
 """Wake phrase by sound, not by words.
 
-Speech-to-text cannot spell an invented name ("Lysifi" came back as "Helicopa",
+Speech-to-text cannot spell an invented name ("Lysify" came back as "Helicopa",
 "Hey Lizzie", "It's a nice fight"), so the student records the phrase a few
 times and live audio is compared against those recordings: MFCC features and
 subsequence dynamic time warping. Runs on the server's CPU, no network call.

@@ -13,7 +13,7 @@ export function useMediaQuery(query: string) {
 
 export function useTitle(title: string) {
   useEffect(() => {
-    document.title = `${title} · Lysifi`
+    document.title = `${title} · Lysify`
   }, [title])
 }
 

@@ -26,7 +26,7 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
     response = await fetch(`/api${path}`, { credentials: 'include', ...init })
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new ApiError(0, 'network', 'Cannot reach Lysifi. Check your connection and try again.')
+    throw new ApiError(0, 'network', 'Cannot reach Lysify. Check your connection and try again.')
   }
   if (!response.ok) throw toError(response.status, await response.json().catch(() => null))
   return response

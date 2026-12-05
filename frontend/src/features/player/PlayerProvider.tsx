@@ -93,7 +93,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Lock-screen metadata and headphone controls.
   useEffect(() => {
     if (!('mediaSession' in navigator) || !lesson) return
-    navigator.mediaSession.metadata = new MediaMetadata({ title: lesson.title, artist: 'Lysifi', album: lesson.chapter_title, artwork: [{ src: '/favicon.svg', type: 'image/svg+xml' }] })
+    navigator.mediaSession.metadata = new MediaMetadata({ title: lesson.title, artist: 'Lysify', album: lesson.chapter_title, artwork: [{ src: '/favicon.svg', type: 'image/svg+xml' }] })
     const actions: [MediaSessionAction, MediaSessionActionHandler][] = [
       ['play', () => player.play()],
       ['pause', () => player.pause()],

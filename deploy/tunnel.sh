@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish Lysifi on its domain through a Cloudflare named tunnel.   Usage: bash deploy/tunnel.sh
+# Publish Lysify on its domain through a Cloudflare named tunnel.   Usage: bash deploy/tunnel.sh
 # First: the domain must be Active in Cloudflare, and `cloudflared tunnel login` done for it.
 set -euo pipefail
 DOMAIN="${DOMAIN:-lysify.online}"
@@ -24,7 +24,7 @@ cloudflared tunnel route dns --overwrite-dns "$UUID" "$DOMAIN"
 
 sudo tee /etc/systemd/system/cloudflared-lysifi.service >/dev/null <<UNIT
 [Unit]
-Description=Cloudflare tunnel for Lysifi
+Description=Cloudflare tunnel for Lysify
 After=network-online.target
 Wants=network-online.target
 

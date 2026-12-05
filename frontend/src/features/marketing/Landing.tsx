@@ -114,7 +114,7 @@ export default function Landing() {
             Your own material, <span className="text-accent">taught to you</span> out loud.
           </h1>
           <p className="mt-5 max-w-lg text-lg leading-relaxed text-text-2">
-            Upload a book, paste a course page or take a photo. Lysifi explains it like a private tutor, stops the moment you speak, and checks you really got it.
+            Upload a book, paste a course page or take a photo. Lysify explains it like a private tutor, stops the moment you speak, and checks you really got it.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink variant="primary" size="lg" to="/signin">Start learning free</ButtonLink>

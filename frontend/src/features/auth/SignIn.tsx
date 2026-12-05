@@ -42,7 +42,7 @@ export default function SignIn() {
         <svg aria-hidden viewBox="0 0 400 400" className="absolute -bottom-24 -right-24 size-[520px] opacity-20">
           <g fill="none" stroke="currentColor">{[60, 100, 140, 180, 220].map((r) => <circle key={r} cx="300" cy="300" r={r} />)}</g>
         </svg>
-        <p className="text-lg font-semibold">Lysifi</p>
+        <p className="text-lg font-semibold">Lysify</p>
         <div className="relative max-w-sm">
           <p className="text-3xl font-semibold leading-tight tracking-tight">Your own material, taught to you out loud.</p>
           <ul className="mt-6 space-y-2.5 text-[15px] opacity-90">
@@ -57,7 +57,7 @@ export default function SignIn() {
         <div className="md:hidden"><Logo /></div>
         <main id="main" className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           {search.get('expired') && <p role="status" className="mb-6 rounded-lg bg-warning-soft p-3 text-sm text-warning">Your session expired. Sign in again to pick up where you left off.</p>}
-          <h1 className="text-[28px] font-semibold tracking-tight">Welcome to Lysifi</h1>
+          <h1 className="text-[28px] font-semibold tracking-tight">Welcome to Lysify</h1>
           <p className="mt-2 text-text-2">Sign in, or create your free account with the same button.</p>
           <Button
             size="lg"

@@ -1,5 +1,5 @@
 """The live class: the tutor teaches the material in its own words, stops as soon
-as the student talks over it ("Hey Lysifi, ..." or just a question), answers,
+as the student talks over it ("Hey Lysify, ..." or just a question), answers,
 and carries on from the sentence it was on.
 
 Speech is sent one sentence at a time, just ahead of playback, so the server
@@ -36,7 +36,7 @@ MERGE_S = 6.0           # a second utterance this soon after a question continue
 
 log = logging.getLogger("lysifi")
 
-# Speech-to-text spells the name many ways: Lysifi, Lissify, LeSciFi, Lysophy, Halisophy.
+# Speech-to-text spells the name many ways: Lysify, Lissify, LeSciFi, Lysophy, Halisophy.
 # So match its sound: greeting, then L, vowel, S/C/Z, vowel, F/PH, vowel.
 # No prompt hint is used: hinting makes the model silently drop the wake words.
 _NAME = r"l[aeiouy]{1,2}[scz]{1,2}[aeiouy]{0,2}-?(?:f|ph)(?:y|i|ie|ye|ee|ai)"
@@ -94,7 +94,7 @@ GOALS = {"exam": "preparing for an exam", "interview": "preparing for an intervi
          "understand": "trying to really understand it", "revise": "doing a quick revision"}
 LEVELS = {"new": "new to this topic", "some": "has seen it before", "strong": "knows it well and wants depth"}
 
-TEACHER = ("You are Lysifi, the student's favourite teacher, talking with them out loud, one to one. Warm, lively "
+TEACHER = ("You are Lysify, the student's favourite teacher, talking with them out loud, one to one. Warm, lively "
            "and direct, the way a real person talks: contractions, short sentences, everyday examples, a bit of "
            "curiosity. Never sound like a document or a robot: no stock phrases ('let's dive in', 'great "
            "question', 'in this section we will'), no lists, symbols or markdown. Explain in your own words, never "
@@ -827,7 +827,7 @@ class Classroom(Session):
             barged, self.barged = self.barged, False
             question = wake_question(text)
             if question is not None:
-                text = question                 # "Hey Lysifi, why ...?" -> "why ...?"
+                text = question                 # "Hey Lysify, why ...?" -> "why ...?"
             if not text and question is None or confidence < MIN_CONFIDENCE:
                 if barged and self.holding:
                     await self.release("no words")
@@ -878,7 +878,7 @@ class Classroom(Session):
                 self.awaiting = False
                 await self.run_lesson(self.answer_then_resume(text))
             return                              # anything else is other voices (a train, a café): ignored
-        if hold:                                # "Hey Lysifi" / "wait": stay quiet for the question
+        if hold:                                # "Hey Lysify" / "wait": stay quiet for the question
             if self.mode in ("listening", "teaching", "answering"):
                 await self.listen(by_voice=True)
             return

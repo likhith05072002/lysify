@@ -140,7 +140,7 @@ def test_turn_detection_ends_after_silence():
 @pytest.mark.parametrize("heard, rest", [
     ("Halicify.", ""), ("Hey Lissify!", ""), ("Hey, LeSciFi, I have a doubt.", "I have a doubt."),
     ("Hey, LeSyfy, why does mass matter?", "why does mass matter?"), ("OK, Lissify, can you repeat that?", "can you repeat that?"),
-    ("Hey Lysifi, wait.", "wait."),
+    ("Hey Lysify, wait.", "wait."),
     ("Halisophy.", ""), ("Hey Lysophy, why does mass matter?", "why does mass matter?")])
 def test_wake_phrase_spellings_from_speech_to_text(heard, rest):
     assert wake_question(heard) == rest
@@ -148,7 +148,7 @@ def test_wake_phrase_spellings_from_speech_to_text(heard, rest):
 
 @pytest.mark.parametrize("heard", [
     "Hey, listen to this, the force is bigger.", "The law of inertia applies here.", "Okay, let's see.",
-    "Hi, this is physics.", "I think Lysifi is nice.", "Hey, last Friday we did this.", "Okay, let us focus.", "Hi, lots of people."])
+    "Hi, this is physics.", "I think Lysify is nice.", "Hey, last Friday we did this.", "Okay, let us focus.", "Hi, lots of people."])
 def test_ordinary_speech_is_not_a_wake_phrase(heard):
     assert wake_question(heard) is None
 

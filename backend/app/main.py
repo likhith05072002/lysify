@@ -1,4 +1,4 @@
-"""Lysifi API, and the built frontend, on one origin."""
+"""Lysify API, and the built frontend, on one origin."""
 import asyncio
 import hashlib
 import hmac
@@ -64,7 +64,7 @@ async def lifespan(_app):
     await providers.close()
 
 
-app = FastAPI(title="Lysifi", lifespan=lifespan, docs_url=None, redoc_url=None)
+app = FastAPI(title="Lysify", lifespan=lifespan, docs_url=None, redoc_url=None)
 api = APIRouter(prefix="/api")
 
 
@@ -172,12 +172,12 @@ async def google_start(request: Request, return_to: str = "/app"):
 
 _wrong_codes: dict[str, list[float]] = {}      # by visitor address: when they got the code wrong
 _CODE_PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>Sign in · Lysifi</title><style>body{font:16px system-ui;background:#faf9f6;color:#1c1b19;margin:0;
+<title>Sign in · Lysify</title><style>body{font:16px system-ui;background:#faf9f6;color:#1c1b19;margin:0;
 display:grid;min-height:100vh;place-items:center;padding:16px;box-sizing:border-box}form{width:100%%;max-width:340px}
 input,button{width:100%%;box-sizing:border-box;font:inherit;padding:12px;border-radius:10px;margin-top:6px}
 input{border:1px solid #cbc6bb;background:#fff}button{border:0;background:#4f3fc4;color:#fff;margin-top:18px}
 label{display:block;margin-top:14px;font-size:14px}p.e{color:#b02a22}</style>
-<form method=post action=/api/auth/test><h1>Lysifi test access</h1>%(error)s
+<form method=post action=/api/auth/test><h1>Lysify test access</h1>%(error)s
 <input type=hidden name=return_to value="%(return_to)s">
 <label>Your name<input name=name required maxlength=40 autocomplete=name></label>
 <label>Access code<input name=code type=password required autocomplete=off></label>
@@ -273,7 +273,7 @@ async def export_account(user: dict = Depends(current_user)):
         for kind in ("user", "document", "pages", "lesson", "conversation", "quiz", "card", "activity"):
             z.writestr(f"{kind}.json", json.dumps(db.find(kind, user["id"]), indent=2))
     return Response(out.getvalue(), media_type="application/zip",
-                    headers={"Content-Disposition": "attachment; filename=lysifi-data.zip"})
+                    headers={"Content-Disposition": "attachment; filename=lysify-data.zip"})
 
 
 # ─── documents ───
@@ -862,7 +862,7 @@ async def wake_status(user: dict = Depends(current_user)):
 
 @api.post("/wake/enroll")
 async def wake_enroll(user: dict = Depends(current_user), takes: list[UploadFile] = File(...)):
-    """Three recordings of "Hey Lysifi": 16 kHz mono PCM16 from the browser."""
+    """Three recordings of "Hey Lysify": 16 kHz mono PCM16 from the browser."""
     from . import wake
     recordings = [await t.read(16000 * 2 * 6) for t in takes[:5]]
     try:

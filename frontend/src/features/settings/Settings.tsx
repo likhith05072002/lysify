@@ -84,7 +84,7 @@ export default function Settings() {
   const download = () =>
     api.exportAccount().then((blob) => {
       const url = URL.createObjectURL(blob)
-      const a = Object.assign(document.createElement('a'), { href: url, download: api.isMock ? 'lysifi-demo-data.json' : 'lysifi-data.zip' })
+      const a = Object.assign(document.createElement('a'), { href: url, download: api.isMock ? 'lysify-demo-data.json' : 'lysify-data.zip' })
       a.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     }).catch((e) => setError(errorText(e)))

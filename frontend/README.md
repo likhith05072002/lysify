@@ -1,4 +1,4 @@
-# Lysifi — web frontend
+# Lysify — web frontend
 
 "Upload anything. Understand everything." React frontend; the FastAPI backend is in ../backend.
 

@@ -42,7 +42,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
       <main id="main">{children}</main>
       <footer className="safe-bottom border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-text-3">
-          <p>© {new Date().getFullYear()} Lysifi</p>
+          <p>© {new Date().getFullYear()} Lysify</p>
           <nav aria-label="Legal" className="flex gap-5">
             <Link to="/privacy">Privacy</Link>
             <Link to="/terms">Terms</Link>

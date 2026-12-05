@@ -288,7 +288,7 @@ export function createMockApi(): Api {
       if (elapsed < ms) return { stage, percent, error: null, scanned_pages: d.scanned && stage !== 'uploading' }
       elapsed -= ms
       if (stage === 'reading' && d.failure) {
-        const message = d.failure === 'password_protected' ? 'This file is password-protected. Enter the password so Lysifi can read it.' : 'Something went wrong while reading this file.'
+        const message = d.failure === 'password_protected' ? 'This file is password-protected. Enter the password so Lysify can read it.' : 'Something went wrong while reading this file.'
         return { stage: 'failed', percent: 35, error: { code: d.failure, message }, scanned_pages: false }
       }
     }

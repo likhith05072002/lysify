@@ -158,7 +158,7 @@ export function useClass(documentId: string, lessonId: string) {
     if ('mediaSession' in navigator) {
       media.current = silentLoop()
       void media.current.play().catch(() => undefined)
-      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Lysifi class' })
+      navigator.mediaSession.metadata = new MediaMetadata({ title: 'Lysify class' })
       const tap = (kind: 'ask' | 'continue') => () => {
         const busy = ['teaching', 'answering', 'thinking'].includes(modeRef.current)
         ws.send(JSON.stringify({ type: busy ? 'ask' : kind === 'continue' || modeRef.current !== 'listening' ? 'continue' : 'ask' }))

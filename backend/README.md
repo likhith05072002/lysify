@@ -1,4 +1,4 @@
-# Lysifi backend
+# Lysify backend
 
 FastAPI server for the API and the built frontend, on one origin.
 

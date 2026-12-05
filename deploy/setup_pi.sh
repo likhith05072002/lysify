@@ -34,7 +34,7 @@ fi
 echo "== Service"
 sudo tee /etc/systemd/system/lysifi.service >/dev/null <<UNIT
 [Unit]
-Description=Lysifi
+Description=Lysify
 After=network-online.target
 Wants=network-online.target
 
@@ -62,7 +62,7 @@ if [ -n "$missing" ]; then
 fi
 sudo systemctl restart lysifi
 sleep 3
-curl -fsS "http://127.0.0.1:$PORT/api/plans" >/dev/null && echo "Lysifi is running on port $PORT." \
+curl -fsS "http://127.0.0.1:$PORT/api/plans" >/dev/null && echo "Lysify is running on port $PORT." \
   || { echo "It did not start. See: journalctl -u lysifi -n 50"; exit 1; }
 code="$(sed -n 's/^TEST_ACCESS_CODE=//p' .env)"
 [ -z "$code" ] || echo "Access code for testers: $code"
