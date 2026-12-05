@@ -1,0 +1,13 @@
+.env
+.env.*
+!deploy/env.example
+data/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+dist-preview/
+*.tsbuildinfo
+voice-samples/
+*.log
+.gstack/

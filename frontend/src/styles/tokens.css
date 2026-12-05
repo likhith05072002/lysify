@@ -1,0 +1,53 @@
+/* Design tokens. The only place raw colors are written. */
+:root {
+  color-scheme: light;
+  --bg: #faf9f6;
+  --surface: #ffffff;
+  --sunken: #f3f1ec;
+  --hover: #eeebe4;
+  --line: #e4e0d8;
+  --line-strong: #cbc6bb;
+  --text: #1c1b19;
+  --text-2: #55524c;
+  --text-3: #6d6a63;
+  --accent: #4f3fc4;
+  --accent-strong: #40329f;
+  --accent-soft: #eeecfa;
+  --accent-text: #43359f;
+  --on-accent: #ffffff;
+  --success: #1d6b45;
+  --success-soft: #e5f2ea;
+  --warning: #8a5a00;
+  --warning-soft: #fbf0d6;
+  --error: #b02a22;
+  --error-soft: #fbe9e6;
+  --mark: #fff0b8;
+  --shadow: 0 1px 2px rgb(28 27 25 / 0.05), 0 8px 24px rgb(28 27 25 / 0.07);
+  --scrim: rgb(28 27 25 / 0.4);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #151514;
+  --surface: #1d1d1b;
+  --sunken: #111110;
+  --hover: #2a2927;
+  --line: #31302d;
+  --line-strong: #4a4843;
+  --text: #eeece6;
+  --text-2: #bdbab2;
+  --text-3: #9b988f;
+  --accent: #8e80f0;
+  --accent-strong: #a397f5;
+  --accent-soft: #2a2648;
+  --accent-text: #bcb2fb;
+  --on-accent: #12101f;
+  --success: #6fcb9b;
+  --success-soft: #173226;
+  --warning: #e2b45a;
+  --warning-soft: #362a12;
+  --error: #f08a80;
+  --error-soft: #3b1e1b;
+  --mark: #574a14;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+  --scrim: rgb(0 0 0 / 0.6);
+}
