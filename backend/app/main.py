@@ -2,11 +2,13 @@
 import asyncio
 import hashlib
 import hmac
+import html
 import io
 import json
 import logging
 import secrets
 import shutil
+import time
 import zipfile
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -15,7 +17,7 @@ from urllib.parse import urlencode, urlparse
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, File, Form, Request, UploadFile, WebSocket
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import config, db, ingest, providers, study, usage, voices
 from .classroom import Classroom
@@ -159,11 +161,49 @@ async def google_start(request: Request, return_to: str = "/app"):
         response = RedirectResponse(url, status_code=303)
         response.set_cookie(STATE_COOKIE, json.dumps([nonce, return_to]), max_age=600, httponly=True, samesite="lax")
         return response
+    if config.TEST_ACCESS_CODE:
+        return _code_page(return_to)
     local = request.client and request.client.host in ("127.0.0.1", "::1", "testclient")
     host = request.url.hostname in ("localhost", "127.0.0.1", "testserver")
     if config.DEV_LOGIN and local and host and not config.PUBLIC_URL:
         return _sign_in("student@localhost", "Local Student", None, return_to)
     return RedirectResponse("/signin?error=1", status_code=303)
+
+
+_wrong_codes: dict[str, list[float]] = {}      # by visitor address: when they got the code wrong
+_CODE_PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Sign in · Lysifi</title><style>body{font:16px system-ui;background:#faf9f6;color:#1c1b19;margin:0;
+display:grid;min-height:100vh;place-items:center;padding:16px;box-sizing:border-box}form{width:100%%;max-width:340px}
+input,button{width:100%%;box-sizing:border-box;font:inherit;padding:12px;border-radius:10px;margin-top:6px}
+input{border:1px solid #cbc6bb;background:#fff}button{border:0;background:#4f3fc4;color:#fff;margin-top:18px}
+label{display:block;margin-top:14px;font-size:14px}p.e{color:#b02a22}</style>
+<form method=post action=/api/auth/test><h1>Lysifi test access</h1>%(error)s
+<input type=hidden name=return_to value="%(return_to)s">
+<label>Your name<input name=name required maxlength=40 autocomplete=name></label>
+<label>Access code<input name=code type=password required autocomplete=off></label>
+<button>Continue</button></form>"""
+
+
+def _code_page(return_to: str, error: str = "", status: int = 200) -> HTMLResponse:
+    return HTMLResponse(_CODE_PAGE % {"return_to": html.escape(return_to, quote=True),
+                                      "error": f"<p class=e>{html.escape(error)}</p>" if error else ""},
+                        status_code=status, headers={"Cache-Control": "no-store"})
+
+
+@api.post("/auth/test")
+async def test_sign_in(request: Request, name: str = Form(""), code: str = Form(""), return_to: str = Form("/app")):
+    origin = request.headers.get("origin")
+    if not config.TEST_ACCESS_CODE or (origin and urlparse(origin).netloc != request.headers.get("host")):
+        raise ApiError(403, "forbidden", "Request refused.")
+    who = request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "")
+    recent = [t for t in _wrong_codes.get(who, []) if time.monotonic() - t < 600]
+    if len(recent) >= 8:
+        return _code_page(return_to, "Too many tries. Wait a few minutes.", 429)
+    name = " ".join(name.split())[:40]
+    if not name or not hmac.compare_digest(code.strip().encode(), config.TEST_ACCESS_CODE.encode()):
+        _wrong_codes[who] = [*recent, time.monotonic()]
+        return _code_page(return_to, "That code isn't right.", 401)
+    return _sign_in(f"{name.lower()}@test.lysifi", name, None, return_to)
 
 
 @api.get("/auth/google/callback")

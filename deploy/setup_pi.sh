@@ -25,6 +25,11 @@ if [ ! -f .env ]; then
   sed -i "s|^SESSION_SECRET=.*|SESSION_SECRET=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')|" .env
   chmod 600 .env
 fi
+# Until Google sign-in is set up, testers get in with a shared access code.
+if ! grep -q "^TEST_ACCESS_CODE=.\+" .env && ! grep -q "^GOOGLE_CLIENT_ID=.\+" .env; then
+  sed -i "/^TEST_ACCESS_CODE=/d" .env
+  echo "TEST_ACCESS_CODE=$(python3 -c 'import secrets; print(secrets.token_hex(5))')" >> .env
+fi
 
 echo "== Service"
 sudo tee /etc/systemd/system/lysifi.service >/dev/null <<UNIT
@@ -47,7 +52,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --quiet lysifi
 
 missing=""
-for key in DEEPINFRA_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+for key in DEEPINFRA_API_KEY; do
   grep -q "^$key=.\+" .env || missing="$missing $key"
 done
 if [ -n "$missing" ]; then
@@ -59,3 +64,5 @@ sudo systemctl restart lysifi
 sleep 3
 curl -fsS "http://127.0.0.1:$PORT/api/plans" >/dev/null && echo "Lysifi is running on port $PORT." \
   || { echo "It did not start. See: journalctl -u lysifi -n 50"; exit 1; }
+code="$(sed -n 's/^TEST_ACCESS_CODE=//p' .env)"
+[ -z "$code" ] || echo "Access code for testers: $code"

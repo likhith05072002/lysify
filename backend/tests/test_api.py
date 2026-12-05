@@ -365,3 +365,20 @@ def test_check_in_answers():
     for more in ["No.", "Not really.", "I didn't understand that.", "Yes, but why Tamil?", "Okay, can you explain again?",
                  "I have a doubt.", "What is a shortlist?", "It means the task decides which model is best."]:
         assert not means_go_on(more), more
+
+
+def test_testers_need_the_access_code(monkeypatch):
+    from app import main
+    monkeypatch.setattr(config, "TEST_ACCESS_CODE", "letmein123")
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://testserver")
+    main._wrong_codes.clear()
+    with TestClient(app, base_url="https://testserver") as c:
+        assert "Access code" in c.get("/api/auth/google/start").text
+        assert c.post("/api/auth/test", data={"name": "Ann", "code": "nope"}).status_code == 401
+        assert c.get("/api/auth/me").status_code == 401
+        r = c.post("/api/auth/test", data={"name": "Ann", "code": "letmein123"}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/app"
+        assert c.get("/api/auth/me").json()["name"] == "Ann"
+        for _ in range(8):
+            c.post("/api/auth/test", data={"name": "x", "code": "nope"})
+        assert c.post("/api/auth/test", data={"name": "x", "code": "letmein123"}).status_code == 429

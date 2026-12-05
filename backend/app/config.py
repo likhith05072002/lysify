@@ -29,6 +29,8 @@ GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", "")
 PUBLIC_URL = env("PUBLIC_URL", "")
 # Local testing only: sign in without Google. Honoured only for loopback clients.
 DEV_LOGIN = env("DEV_LOGIN", "1") == "1"
+# Testing online before Google sign-in is set up: people enter their name and this shared code.
+TEST_ACCESS_CODE = env("TEST_ACCESS_CODE", "")
 SESSION_SECRET = env("SESSION_SECRET", "") or secrets.token_urlsafe(32)
 
 MAX_BYTES = 50 * 1024 * 1024

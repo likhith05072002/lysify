@@ -17,6 +17,7 @@ Open http://localhost:8000. Tests: `python -m pytest tests`.
 | DEEPINFRA_API_KEY | AI model, speech-to-text and voices |
 | LESSON_TTS_MODEL | Lesson voice. Chatterbox Turbo, like LIVE_TTS_MODEL; set both to `hexgrad/Kokoro-82M` for faster, less expressive speech |
 | GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET | Google sign-in (redirect: `<url>/api/auth/google/callback`) |
+| TEST_ACCESS_CODE | Shared code for testing online without Google sign-in |
 | PUBLIC_URL | Set when deployed. Turns off the local sign-in shortcut and marks cookies secure |
 | SESSION_SECRET | Set when deployed |
 | FREE_SECONDS | Free tutor time per month (3600) |
