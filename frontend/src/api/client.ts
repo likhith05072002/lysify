@@ -114,6 +114,7 @@ export function createClient(): Api {
       if ('file' in input) form.append('file', input.file)
       else if ('text' in input) {
         form.append('text', input.text)
+        if (input.fromPlan) form.append('from_plan', 'true')
         form.append('title', input.title)
         for (const photo of input.photos ?? []) form.append('photos', photo)
       } else form.append('sample', 'true')
@@ -135,6 +136,11 @@ export function createClient(): Api {
       source.addEventListener('status', handle as EventListener)
       return () => source.close()
     },
+    recap: (id, part) => get(`/documents/${e(id)}/recap${part === undefined ? '' : `?part=${part}`}`),
+    startRecap: (id, force, part, minutes) => post(`/documents/${e(id)}/recap?${new URLSearchParams({ ...(force ? { force: 'true' } : {}), ...(part === undefined ? {} : { part: String(part) }), ...(minutes === undefined ? {} : { minutes: String(minutes) }) })}`),
+    videoPlan: (id, minutes) => get(`/documents/${e(id)}/video-plan${minutes === undefined ? '' : `?minutes=${minutes}`}`),
+    lecture: (id) => get(`/documents/${e(id)}/lecture`),
+    startLecture: (id, force, minutes) => post(`/documents/${e(id)}/lecture?${new URLSearchParams({ ...(force ? { force: 'true' } : {}), ...(minutes === undefined ? {} : { minutes: String(minutes) }) })}`),
     outline: (id) => get(`/documents/${e(id)}/outline`),
     documentPage: (id, n) => get(`/documents/${e(id)}/pages/${n}`),
     lesson: (id) => get(`/lessons/${e(id)}`),

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Check, ClipboardCheck, Layers, NotebookText, Pencil, Play, RotateCcw, TriangleAlert } from 'lucide-react'
+import { Clapperboard, ArrowLeft, Check, ClipboardCheck, Layers, NotebookText, Pencil, Play, RotateCcw, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, type Document, type LessonSummary, type ProcessingStage, type ProcessingStatus } from '@/api'
@@ -17,6 +17,8 @@ const STAGES: { stage: ProcessingStage; label: string }[] = [
   { stage: 'lesson_plan', label: 'Building the lesson plan' },
   { stage: 'ready', label: 'Ready' },
 ]
+const PLAN_STAGES: Partial<Record<ProcessingStage, string>> = { reading: 'Reading your plan', chapters: 'Arranging chapters', lesson_plan: 'Researching and writing the lessons' }
+const kindOf = (doc: Document) => (doc.from_plan ? 'Study plan' : (KIND[doc.kind] ?? doc.kind))
 const KIND: Record<string, string> = { text: 'Pasted text', pdf: 'PDF', docx: 'Word', pptx: 'Slides', txt: 'Text', md: 'Markdown', image: 'Photos' }
 
 export default function DocumentPlan() {
@@ -50,9 +52,9 @@ export default function DocumentPlan() {
         </p>
       )}
       {status.stage === 'failed' ? (
-        <div className="mt-6"><Heading doc={doc} meta={KIND[doc.kind] ?? doc.kind} /><div className="mt-6"><Failed doc={doc} status={status} onRetry={() => setRun((r) => r + 1)} /></div></div>
+        <div className="mt-6"><Heading doc={doc} meta={kindOf(doc)} /><div className="mt-6"><Failed doc={doc} status={status} onRetry={() => setRun((r) => r + 1)} /></div></div>
       ) : status.stage !== 'ready' ? (
-        <div className="mt-6"><Heading doc={doc} meta={KIND[doc.kind] ?? doc.kind} /><div className="mt-8"><Processing status={status} /></div></div>
+        <div className="mt-6"><Heading doc={doc} meta={kindOf(doc)} /><div className="mt-8"><Processing status={status} fromPlan={doc.from_plan} /></div></div>
       ) : (
         <Plan doc={doc} />
       )}
@@ -72,15 +74,16 @@ function Heading({ doc, meta }: { doc: Document; meta: string }) {
   )
 }
 
-function Processing({ status }: { status: ProcessingStatus }) {
-  const at = STAGES.findIndex((s) => s.stage === status.stage)
+function Processing({ status, fromPlan }: { status: ProcessingStatus; fromPlan?: boolean }) {
+  const stages = fromPlan ? STAGES.map((s) => ({ ...s, label: PLAN_STAGES[s.stage] ?? s.label })) : STAGES
+  const at = stages.findIndex((s) => s.stage === status.stage)
   return (
     <section aria-label="Preparing" className="max-w-md rounded-xl border border-line bg-surface p-6">
       <h2 className="font-semibold">Preparing your course</h2>
       <div className="mt-4"><ProgressBar value={status.percent / 100} label="Progress" /></div>
-      <p className="mt-2 text-sm tabular-nums text-text-3" role="status">{STAGES[at]?.label} · {status.percent}%</p>
+      <p className="mt-2 text-sm tabular-nums text-text-3" role="status">{stages[at]?.label} · {status.percent}%</p>
       <ol className="mt-5 space-y-3">
-        {STAGES.map((s, i) => (
+        {stages.map((s, i) => (
           <li key={s.stage} aria-current={i === at ? 'step' : undefined} className={cx('flex items-center gap-3 text-sm', i > at && 'text-text-3', i === at && 'font-medium')}>
             <span className="flex size-5 items-center justify-center">
               {i < at ? <Check aria-label="Done" className="size-4 text-success" /> : i === at ? <Spinner className="text-accent" /> : <span className="size-1.5 rounded-full bg-line-strong" />}
@@ -181,6 +184,24 @@ function LessonRow({ lesson, n, next, href }: { lesson: LessonSummary; n: number
   )
 }
 
+/** A course made from topics has no document behind it: say where its notes came from. */
+function PlanNote({ doc }: { doc: Document }) {
+  const sources = doc.sources ?? []
+  return (
+    <div className="mt-4 rounded-xl border border-line bg-surface p-4 text-sm text-text-2">
+      <p>Lysify wrote these lesson notes from your study plan{sources.length ? ', using the web' : ''}. AI can get things wrong, so check anything important.</p>
+      {sources.length > 0 && (
+        <details className="mt-2">
+          <summary className="cursor-pointer font-medium">Web pages used ({sources.length})</summary>
+          <ul className="mt-2 space-y-1">
+            {sources.map((s) => <li key={s.url} className="truncate"><a href={s.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{s.title || s.url}</a></li>)}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}
+
 function Plan({ doc }: { doc: Document }) {
   const outline = useQuery({ queryKey: ['outline', doc.id], queryFn: () => api.outline(doc.id) })
   if (outline.error) return <ErrorState error={outline.error} retry={() => void outline.refetch()} />
@@ -191,6 +212,7 @@ function Plan({ doc }: { doc: Document }) {
   const done = lessons.filter((l) => l.status === 'learned').length
   const total = lessons.reduce((a, l) => a + l.minutes, 0)
   const tools = [
+    { path: `recap/${doc.id}`, label: 'Video', icon: Clapperboard },
     { path: 'quiz', label: 'Quiz', icon: ClipboardCheck },
     { path: 'flashcards', label: 'Flashcards', icon: Layers },
     { path: 'summaries', label: 'Summaries', icon: NotebookText },
@@ -205,7 +227,7 @@ function Plan({ doc }: { doc: Document }) {
             <CourseThumb doc={doc} className="size-14 text-base md:hidden" />
             <div className="min-w-0">
               <h1 className="break-words text-2xl font-semibold leading-tight tracking-tight md:text-[28px]">{courseTitle(doc.title)}</h1>
-              <p className="mt-1 text-sm text-text-3">{KIND[doc.kind] ?? doc.kind} · {lessons.length} lessons · about {duration(total * 60)}</p>
+              <p className="mt-1 text-sm text-text-3">{kindOf(doc)} · {lessons.length} lessons · about {duration(total * 60)}</p>
             </div>
           </div>
           <div className="mt-5 flex items-center gap-3">
@@ -218,9 +240,9 @@ function Plan({ doc }: { doc: Document }) {
                 <Play aria-hidden className="size-4" /> {started ? 'Continue class' : 'Start class'}
               </ButtonLink>
             )}
-            <div className="flex gap-2 max-sm:w-full">
+            <div className="flex gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
               {tools.map(({ path, label, icon: Icon }) => (
-                <ButtonLink key={path} variant="secondary" to={`/app/${path}?document=${doc.id}`} className="max-sm:flex-1 max-sm:px-2 max-sm:text-xs">
+                <ButtonLink key={path} variant="secondary" to={path.startsWith('recap') ? `/app/${path}` : `/app/${path}?document=${doc.id}`} className="max-sm:flex-1 max-sm:px-2 max-sm:text-xs">
                   <Icon aria-hidden className="size-4" /> {label}
                 </ButtonLink>
               ))}
@@ -228,6 +250,8 @@ function Plan({ doc }: { doc: Document }) {
           </div>
         </div>
       </header>
+
+      {doc.from_plan && <PlanNote doc={doc} />}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-6">

@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
-from . import config, db, ingest, providers, study, usage, voices
+from . import config, db, ingest, providers, recap, study, syllabus, usage, voices
 from .classroom import Classroom
 from .voice import Session
 
@@ -312,6 +312,10 @@ def _remove_files(doc_id: str, user_id: str):
         photo.unlink(missing_ok=True)
     for lesson in db.find("lesson", user_id, parent=doc_id):
         shutil.rmtree(config.DATA_DIR / "audio" / lesson["id"], ignore_errors=True)
+    shutil.rmtree(config.DATA_DIR / "audio" / "recap" / doc_id, ignore_errors=True)
+    for folder in (config.DATA_DIR / "audio" / "recap").glob(f"{doc_id}-p*"):       # the full video's chapters
+        shutil.rmtree(folder, ignore_errors=True)
+    db.delete("recap", doc_id)
 
 
 @api.get("/documents")
@@ -324,7 +328,7 @@ async def documents(user: dict = Depends(current_user)):
 async def create_document(user: dict = Depends(current_user), file: UploadFile | None = File(None),
                           text: str = Form(""), title: str = Form(""), sample: str = Form(""),
                           password: str = Form(""), rights_confirmed: str = Form(""), brief: str = Form(""),
-                          photos: list[UploadFile] = File(default=[])):
+                          photos: list[UploadFile] = File(default=[]), from_plan: str = Form("")):
     auto_title = False
     if sample == "true":
         data, kind, title = SAMPLE.encode(), "text", "Why cells need ATP (sample)"
@@ -341,6 +345,12 @@ async def create_document(user: dict = Depends(current_user), file: UploadFile |
             if len(data) > config.MAX_BYTES:
                 raise ApiError(413, "too_large", "That file is larger than the 50 MB limit.")
             kind, title = ingest.KINDS[ext], (file.filename or "Document").rsplit(".", 1)[0]
+        elif from_plan == "true" and text.strip():          # topics to be taught, not material to read
+            text = text.strip()[:syllabus.PLAN_CHARS]
+            data, kind = text.encode(), "text"
+            auto_title = not title.strip()
+            if auto_title:
+                title = next(ln.strip() for ln in text.splitlines() if ln.strip())[:80]
         elif text.strip():
             text = ingest.clean_web_text(text)
             data, kind = text.encode()[:config.MAX_BYTES], "text"
@@ -354,7 +364,7 @@ async def create_document(user: dict = Depends(current_user), file: UploadFile |
     doc = {"id": doc_id, "user_id": user["id"], "title": (title or "Pasted notes")[:150], "kind": kind, "pages": 0,
            "size_bytes": len(data), "folder": None, "favorite": False, "created_at": ingest.now(),
            "last_opened_at": None, "progress": 0, "current_lesson_id": None, "current_lesson_title": None,
-           "notice": None, "chapters": [], "auto_title": auto_title, "brief": brief.strip()[:1000], "goal": None, "level": None,
+           "notice": None, "chapters": [], "auto_title": auto_title, "from_plan": from_plan == "true", "brief": brief.strip()[:1000], "goal": None, "level": None,
            "status": {"stage": "uploading", "percent": 5, "error": None, "scanned_pages": False}}
     # Pages photographed for this course: kept so the class can show them next to their text.
     for i, photo in enumerate(photos[:40]):
@@ -477,6 +487,136 @@ async def document_page(doc_id: str, n: int, user: dict = Depends(current_user))
         raise not_found()
     paragraphs = [" ".join(p.split()) for p in row["pages"][n - 1].split("\n\n") if p.strip()]
     return {"number": n, "total": len(row["pages"]), "heading": None, "paragraphs": paragraphs, "image_url": None}
+
+
+# ─── recap: an animated, narrated explainer of the whole course ───
+
+def _chapters(doc: dict, row: dict, user: dict) -> list[dict]:
+    """The course as chapters of lessons, each lesson with how much text it holds."""
+    lessons = {le["id"]: le for le in db.find("lesson", user["id"], parent=doc["id"])}
+    out = []
+    for chapter in doc["chapters"]:
+        items = [{"title": lessons[i]["title"], "start_page": lessons[i]["start_page"], "end_page": lessons[i]["end_page"],
+                  "chars": sum(len(t) for t in row["pages"][lessons[i]["start_page"] - 1:lessons[i]["end_page"]])}
+                 for i in chapter["lesson_ids"] if i in lessons]
+        if items:
+            out.append({"title": chapter["title"], "lessons": items})
+    return out
+
+
+def _bounds(chapters: list[dict]) -> dict:
+    return recap.video_bounds(sum(len(c["lessons"]) for c in chapters))
+
+
+def _minutes(asked: float | None, limits: dict) -> float:
+    """What the student asked for, kept inside what is sensible for this document."""
+    return max(limits["min"], min(limits["max"], float(asked))) if asked else float(limits["default"])
+
+
+@api.get("/documents/{doc_id}/video-plan")
+async def video_plan(doc_id: str, minutes: float | None = None, user: dict = Depends(current_user)):
+    """What the length slider offers for this course, and (for the full video) how the chosen total would be split
+    into videos. Nothing is made and nothing is spent."""
+    doc = _document(doc_id, user)
+    row = db.get("pages", doc_id, user["id"])
+    if not row or doc["status"]["stage"] != "ready":
+        raise ApiError(409, "not_ready", "This document is still being prepared.")
+    chapters = _chapters(doc, row, user)
+    bounds = _bounds(chapters)
+    total = _minutes(minutes, bounds["full"])
+    units = recap.plan_units(chapters, total * 60)
+    return {"topics": sum(len(c["lessons"]) for c in chapters), "recap": bounds["recap"],
+            "full": {**bounds["full"], "minutes": total,
+                     "videos": [{"part": u["part"], "title": u["title"], "minutes": round(u["seconds"] / 60, 1),
+                                 "topics": len(u["lessons"])} for u in units]}}
+
+
+@api.get("/documents/{doc_id}/recap")
+async def get_recap(doc_id: str, part: int | None = None, user: dict = Depends(current_user)):
+    """The recap, or with part=N video N of the full video."""
+    _document(doc_id, user)
+    return recap.public(db.get("recap", recap.part_key(doc_id, part), user["id"]))
+
+
+@api.post("/documents/{doc_id}/recap")
+async def start_recap(doc_id: str, force: bool = False, part: int | None = None, minutes: float | None = None,
+                      user: dict = Depends(current_user)):
+    """Begin making the recap (or one video of the full video again) in the background, about `minutes` long."""
+    doc = _document(doc_id, user)
+    key = recap.part_key(doc_id, part)
+    item = db.get("recap", key, user["id"])
+    row = db.get("pages", doc_id, user["id"])
+    if doc["status"]["stage"] == "ready" and row and row["pages"] and (force or recap.stale(item)):
+        voice = voices.lesson(user["profile"]["lesson_voice_id"])["engine_voice"]
+        if part is None:
+            chapters = _chapters(doc, row, user)
+            target = _minutes(minutes, _bounds(chapters)["recap"]) * 60
+            topics = [le["title"] for c in chapters for le in c["lessons"]]
+            background(recap.make(user["id"], key, row["pages"], doc.get("brief") or "", voice,
+                                  target_s=target, topics=topics))
+        else:
+            made = db.get("lecture", doc_id, user["id"]) or {"units": []}
+            unit = next((u for u in made["units"] if u["part"] == part), None)
+            if not unit:
+                raise not_found()
+            unit = {**unit, "pages": row["pages"][unit["pages"][0] - 1:unit["pages"][1]]}
+            background(recap.make_lecture(user["id"], doc_id, [unit], doc.get("brief") or "", voice, force=True))
+        item = {"status": "planning", "title": "", "scenes": [], "total": 0}
+    return recap.public(item)
+
+
+@api.get("/documents/{doc_id}/lecture")
+async def get_lecture(doc_id: str, user: dict = Depends(current_user)):
+    """The full video as it was planned: one entry per video, with how far each has got."""
+    _document(doc_id, user)
+    made = db.get("lecture", doc_id, user["id"])
+    parts = []
+    for u in (made or {"units": []})["units"]:
+        item = db.get("recap", recap.part_key(doc_id, u["part"]), user["id"])
+        shown = recap.public(item)
+        parts.append({"part": u["part"], "title": u["title"], "status": shown["status"] if item else "none",
+                      "ready": len(shown["scenes"]), "total": shown["total"], "planned_minutes": round(u["seconds"] / 60, 1),
+                      "seconds": round(sum(s["seconds"] for s in shown["scenes"]))})
+    return {"making": doc_id in recap.lecturing, "minutes": made and made["minutes"], "parts": parts}
+
+
+@api.post("/documents/{doc_id}/lecture")
+async def start_lecture(doc_id: str, force: bool = False, minutes: float | None = None, user: dict = Depends(current_user)):
+    """Plan the full video for about `minutes` in all, split among its videos, and make them in the background."""
+    doc = _document(doc_id, user)
+    row = db.get("pages", doc_id, user["id"])
+    if doc["status"]["stage"] == "ready" and row and row["pages"] and doc_id not in recap.lecturing:
+        chapters = _chapters(doc, row, user)
+        total = _minutes(minutes, _bounds(chapters)["full"])
+        units = recap.plan_units(chapters, total * 60)
+        db.put("lecture", doc_id, user["id"], {"minutes": total, "units": units}, parent=doc_id)
+        for u in units:                                      # a new plan starts again; the old videos no longer match it
+            if force:
+                db.delete("recap", recap.part_key(doc_id, u["part"]))
+        voice = voices.lesson(user["profile"]["lesson_voice_id"])["engine_voice"]
+        made = [{**u, "pages": row["pages"][u["pages"][0] - 1:u["pages"][1]]} for u in units]
+        background(recap.make_lecture(user["id"], doc_id, made, doc.get("brief") or "", voice, force=force))
+    return {"making": True}
+
+
+@api.get("/documents/{doc_id}/recap/audio/{index}")
+async def recap_audio(doc_id: str, index: int, part: int | None = None, user: dict = Depends(current_user)):
+    _document(doc_id, user)
+    path = recap.audio_path(recap.part_key(doc_id, part), index)
+    if not path.exists():
+        raise not_found()
+    return FileResponse(path, media_type="audio/wav", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@api.get("/documents/{doc_id}/recap/image/{index}")
+async def recap_image(doc_id: str, index: int, part: int | None = None, user: dict = Depends(current_user)):
+    _document(doc_id, user)
+    path = recap.image_path(recap.part_key(doc_id, part), index)
+    if not path.exists():
+        raise not_found()
+    mime = "image/png" if path.read_bytes()[1:4] == b"PNG" else "image/jpeg"
+    return FileResponse(path, media_type=mime, headers={"Cache-Control": "private, max-age=3600",
+                                                         "X-Content-Type-Options": "nosniff"})
 
 
 # ─── lessons ───
@@ -830,7 +970,8 @@ async def billing(user: dict = Depends(current_user)):
 # ─── live voice ───
 
 @api.websocket("/voice")
-async def voice_socket(ws: WebSocket, document_id: str = "", lesson_id: str = "", mode: str = "conversation"):
+async def voice_socket(ws: WebSocket, document_id: str = "", lesson_id: str = "", mode: str = "conversation",
+                       watching: str = ""):
     user = user_for(ws.cookies)
     origin = ws.headers.get("origin")
     if not user or (origin and urlparse(origin).netloc != ws.headers.get("host")):
@@ -848,8 +989,8 @@ async def voice_socket(ws: WebSocket, document_id: str = "", lesson_id: str = ""
         return
     item = db.get("lesson", lesson_id or doc["current_lesson_id"] or "", user["id"])
     voice = voices.live(user["profile"]["lesson_voice_id"])["engine_voice"]
-    session = Session(ws, user["id"], doc, item, "oral_check" if mode == "oral_check" else "conversation", voice,
-                      on_activity=log_activity)
+    session = Session(ws, user["id"], doc, item, mode if mode in ("oral_check", "video") else "conversation", voice,
+                      on_activity=log_activity, watching=watching[:600])
     await session.run()
 
 

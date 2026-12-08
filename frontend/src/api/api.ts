@@ -21,6 +21,15 @@ export interface Api {
   documentPage(documentId: T.ID, n: number): Promise<T.DocumentPage>
   lesson(id: T.ID): Promise<T.Lesson>
   lessonAudio(id: T.ID): Promise<T.LessonAudio>
+  recap(documentId: T.ID, part?: number): Promise<T.Recap>
+  /** Starts making the recap in the background if it is not made yet. */
+  startRecap(documentId: T.ID, force?: boolean, part?: number, minutes?: number): Promise<T.Recap>
+  /** The lengths on offer, and how a total for the full video would be split. Costs nothing. */
+  videoPlan(documentId: T.ID, minutes?: number): Promise<T.VideoPlan>
+  /** The full video: one entry per chapter. */
+  lecture(documentId: T.ID): Promise<T.Lecture>
+  /** Starts making every chapter's video in the background. */
+  startLecture(documentId: T.ID, force?: boolean, minutes?: number): Promise<T.Lecture>
   saveLessonProgress(id: T.ID, progress: T.LessonProgress): Promise<void>
 
   tutorMessage(request: T.TutorRequest, onEvent: (event: T.TutorEvent) => void, signal: AbortSignal): Promise<void>

@@ -568,6 +568,22 @@ export function createMockApi(): Api {
       }, 300)
       return () => window.clearInterval(timer)
     },
+    async recap() {
+      return { status: 'none', title: '', total: 0, scenes: [] }
+    },
+    async startRecap() {
+      return { status: 'none', title: '', total: 0, scenes: [] }
+    },
+    async videoPlan(_id, minutes) {
+      const total = minutes ?? 12
+      return { topics: 6, recap: { min: 2, default: 4, max: 30 }, full: { min: 3, default: 12, max: 30, minutes: total, videos: [{ part: 0, title: 'Chapter 1', minutes: total / 2, topics: 3 }, { part: 1, title: 'Chapter 2', minutes: total / 2, topics: 3 }] } }
+    },
+    async lecture() {
+      return { making: false, minutes: null, parts: [] }
+    },
+    async startLecture() {
+      return { making: false, minutes: null, parts: [] }
+    },
     async outline(id) {
       await wait(150)
       return {

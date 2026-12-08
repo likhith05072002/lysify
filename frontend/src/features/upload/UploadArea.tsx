@@ -1,4 +1,4 @@
-import { Camera, Check, ClipboardPaste, FileUp, ImagePlus, X } from 'lucide-react'
+import { Camera, Check, ClipboardPaste, FileUp, ImagePlus, ListChecks, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, type NewDocument } from '@/api'
@@ -18,9 +18,12 @@ export function UploadArea() {
   const camera = useRef<HTMLInputElement>(null)
   const gallery = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
-  const [mode, setMode] = useState<'choose' | 'text' | 'photos'>('choose')
+  const [mode, setMode] = useState<'choose' | 'text' | 'photos' | 'plan'>('choose')
   const [text, setText] = useState('')
   const [title, setTitle] = useState('')
+  const [plan, setPlan] = useState('')
+  const [readingPlan, setReadingPlan] = useState(false)
+  const planFile = useRef<HTMLInputElement>(null)
   const [brief, setBrief] = useState('')
   const [photos, setPhotos] = useState<Photo[]>([])
   const [progress, setProgress] = useState<{ name: string; percent: number } | null>(null)
@@ -60,6 +63,21 @@ export function UploadArea() {
         .catch((e: unknown) => setPhotos((all) => all.map((p) => (p.id === id ? { ...p, status: 'failed', error: e instanceof Error ? e.message : 'I couldn’t read it.' } : p))))
     }
   }
+  /** A plan that is a file or a photo: read it into the box, so it can be checked before building. */
+  async function addPlanFile(file: File | undefined) {
+    if (!file) return
+    setError(null)
+    setReadingPlan(true)
+    try {
+      const read = await extractFile(file.type.startsWith('image/') ? await shrinkPhoto(file) : file)
+      setPlan((now) => [now.trim(), read.text].filter(Boolean).join('\n\n'))
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setReadingPlan(false)
+    }
+  }
+
   const done = photos.filter((p) => p.status === 'done')
   const pages = done.map((p) => p.read!.text)
 
@@ -91,6 +109,9 @@ export function UploadArea() {
           </div>
         ) : mode === 'choose' ? (
           <div className="space-y-2.5">
+            <OptionRow icon={ListChecks} title="Teach me a study plan" text="Just list your topics. Lysify writes the lessons">
+              <Button onClick={() => setMode('plan')}>Add topics</Button>
+            </OptionRow>
             <OptionRow icon={FileUp} title="Upload a file" text={`PDF, Word, PowerPoint or text${limits ? ` · up to ${mb} MB` : ''}`}>
               <Button variant="primary" onClick={() => input.current?.click()}>Choose file</Button>
               <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label="Choose a file to upload" accept={ACCEPT.map((e) => `.${e}`).join(',')} onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = '' }} />
@@ -104,6 +125,23 @@ export function UploadArea() {
               {pickers}
             </OptionRow>
           </div>
+        ) : mode === 'plan' ? (
+          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submit({ text: plan, title: title.trim(), fromPlan: true }, title.trim() || 'your study plan') }}>
+            <div>
+              <h2 className="font-semibold">Your study plan or topics</h2>
+              <p className="mt-1 text-sm text-text-2">Type or paste what you want to learn. Lysify arranges it into lessons in your order, writes notes for each one, and then you can take the class or make videos.</p>
+            </div>
+            <Field label="Plan or topics">
+              <textarea required rows={9} autoFocus maxLength={12000} className={cx(inputClass, 'py-2')} value={plan} onChange={(e) => setPlan(e.target.value)} placeholder={'For example:\nWeek 1: variables, loops, functions\nWeek 2: lists and dictionaries\nWeek 3: classes and objects'} />
+            </Field>
+            <input ref={planFile} type="file" className="sr-only" tabIndex={-1} aria-label="Choose a file or photo of your plan" accept={`image/*,${ACCEPT.map((e) => `.${e}`).join(',')}`} onChange={(e) => { void addPlanFile(e.target.files?.[0]); e.target.value = '' }} />
+            <Button size="sm" busy={readingPlan} onClick={() => planFile.current?.click()}><FileUp aria-hidden className="size-4" /> Add it from a file or photo</Button>
+            <Field label="Title (optional)"><input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Named from your topics if you leave it empty" /></Field>
+            <div className="flex gap-2">
+              <Button type="submit" variant="primary" disabled={!plan.trim() || readingPlan}>Build my course</Button>
+              <Button variant="ghost" onClick={() => setMode('choose')}>Back</Button>
+            </div>
+          </form>
         ) : mode === 'text' ? (
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submit({ text, title: title.trim() }, title.trim() || 'Pasted text') }}>
             <div>

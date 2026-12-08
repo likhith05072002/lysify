@@ -34,6 +34,7 @@ export const router = createRouter([
                 children: [
                   page('/app', () => import('@/features/dashboard/Dashboard')),
                   page('/app/library', () => import('@/features/library/Library')),
+                  page('/app/recap/:documentId', () => import('@/features/recap/Recap')),
                   page('/app/documents/:documentId', () => import('@/features/upload/DocumentPlan')),
                   page('/app/tutor', () => import('@/features/tutor/TutorHome')),
                   page('/app/activity', () => import('@/features/progress/Activity')),

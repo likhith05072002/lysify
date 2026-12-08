@@ -5,7 +5,7 @@ import { queryClient } from '@/app/session'
 
 export type Line = Extract<VoiceServerMessage, { type: 'transcript' }>
 
-export function useVoiceSession({ document_id, lesson_id, mode }: VoiceParams) {
+export function useVoiceSession({ document_id, lesson_id, mode, watching }: VoiceParams) {
   const session = useRef<VoiceSession | null>(null)
   const [state, setState] = useState<VoiceState>('connecting')
   const [lines, setLines] = useState<Line[]>([])
@@ -24,7 +24,7 @@ export function useVoiceSession({ document_id, lesson_id, mode }: VoiceParams) {
     setMuted(false)
     let s: VoiceSession
     try {
-      s = api.voiceSession({ document_id, lesson_id, mode })
+      s = api.voiceSession({ document_id, lesson_id, mode, watching })
     } catch (e) {
       if (e instanceof ApiError && e.status === 402) setState('time_limit')
       else setError(e instanceof Error ? e.message : 'The session could not start.')

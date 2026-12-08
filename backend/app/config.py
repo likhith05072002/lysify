@@ -21,6 +21,10 @@ LIVE_TTS_MODEL = env("LIVE_TTS_MODEL", "ResembleAI/chatterbox-turbo")
 # Set both to hexgrad/Kokoro-82M for faster starts and more voices, less expressive.
 LESSON_TTS_MODEL = env("LESSON_TTS_MODEL", "ResembleAI/chatterbox-turbo")
 
+# Web access for the recap's "beyond your notes" scene: a model with search switched on, through OpenRouter.
+OPENROUTER_API_KEY = env("OPENROUTER_API_KEY", "")
+WEB_MODEL = env("WEB_MODEL", "google/gemini-3.8-flash")
+
 DATA_DIR = Path(env("LYSIFY_DATA", str(ROOT / "backend" / "data")))
 DIST_DIR = ROOT / "frontend" / "dist"
 

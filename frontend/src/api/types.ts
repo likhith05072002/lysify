@@ -53,6 +53,9 @@ export interface ProcessingStatus {
 }
 
 export interface Document {
+  /** Made from a study plan: the notes were written by the AI, and `sources` are the web pages it used. */
+  from_plan?: boolean
+  sources?: { title: string; url: string }[]
   id: ID
   title: string
   kind: DocumentKind
@@ -82,7 +85,7 @@ export interface UploadLimits { max_bytes: number; max_pages: number }
 export type DocumentList = Page<Document> & { limits: UploadLimits }
 
 /** ADDITION: `sample` asks the server to add its built-in sample document. */
-export type NewDocument = ({ file: File } | { text: string; title: string; photos?: File[] } | { sample: true }) & { brief?: string }
+export type NewDocument = ({ file: File } | { text: string; title: string; photos?: File[]; /** The text is a study plan to be taught, not material. */ fromPlan?: boolean } | { sample: true }) & { brief?: string }
 
 export type LessonStatus = 'not_started' | 'learned' | 'needs_revision'
 
@@ -222,7 +225,7 @@ export interface Usage { plan_id: ID; used_seconds: number; limit_seconds: numbe
 export type CheckoutRequest = { product: 'plan'; plan_id: ID } | { product: 'extra_hours' }
 export interface Redirect { url: string }
 
-export type VoiceMode = 'conversation' | 'oral_check'
+export type VoiceMode = 'conversation' | 'oral_check' | 'video'
 export type VoiceState =
   | 'connecting' | 'listening' | 'thinking' | 'speaking' | 'paused' | 'interrupted'
   | 'reconnecting' | 'mic_blocked' | 'time_limit' | 'ended'
@@ -250,4 +253,23 @@ export type VoiceClientMessage =
   | { type: 'resume' }
   | { type: 'repeat' }
 
-export interface VoiceParams { document_id: ID; lesson_id: ID | null; mode: VoiceMode }
+export interface VoiceParams { document_id: ID; lesson_id: ID | null; mode: VoiceMode; /** What a video is saying, when the student asks mid-video. */ watching?: string }
+
+/** The animated recap of a course. Each scene is one block (see features/recap/blocks.tsx) with its own narration. */
+export interface RecapScene {
+  index: number
+  block: string
+  data: Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  narration: string
+  seconds: number
+  extra: boolean
+  sources?: { title: string; url: string }[]
+}
+/** One chapter of the full video, and how far its making has got. */
+export interface LecturePart { part: number; title: string; status: Recap['status']; ready: number; total: number; seconds: number; planned_minutes: number }
+export interface Lecture { making: boolean; minutes: number | null; parts: LecturePart[] }
+export interface Recap { status: 'none' | 'planning' | 'working' | 'ready' | 'failed'; title: string; total: number; minutes?: number | null; scenes: RecapScene[] }
+/** What the length slider offers: the shortest that still covers every topic, a sensible default, and the longest. */
+export interface LengthRange { min: number; default: number; max: number }
+/** The chosen total for the full video, and how it would be divided into videos. Nothing is made yet. */
+export interface VideoPlan { topics: number; recap: LengthRange; full: LengthRange & { minutes: number; videos: { part: number; title: string; minutes: number; topics: number }[] } }

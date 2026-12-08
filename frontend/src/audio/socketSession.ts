@@ -20,6 +20,7 @@ export function createSocketSession(params: VoiceParams): VoiceSession {
   const url = () => {
     const query = new URLSearchParams({ document_id: params.document_id, mode: params.mode })
     if (params.lesson_id) query.set('lesson_id', params.lesson_id)
+    if (params.watching) query.set('watching', params.watching)
     return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/voice?${query}`
   }
 

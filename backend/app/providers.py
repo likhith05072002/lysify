@@ -79,6 +79,40 @@ async def chat_json(messages: list[dict], max_tokens: int = 4000) -> dict:
     raise ProviderError("The AI returned an unreadable reply")
 
 
+async def web_json(messages: list[dict], max_tokens: int = 2500) -> tuple[dict, list[dict]]:
+    """Like chat_json, but the model can search the web first. Returns the reply and the pages it drew on."""
+    text, sources = await web_text(messages, max_tokens)
+    match = re.search(r"\{.*\}", text, re.S)
+    try:
+        return json.loads(match.group(0) if match else text), sources
+    except ValueError as error:
+        raise ProviderError("The web reply was unreadable") from error
+
+
+async def web_text(messages: list[dict], max_tokens: int = 2500) -> tuple[str, list[dict]]:
+    """A reply from a model that can search the web first (OpenRouter's ":online"), with the pages it drew on as
+    [{"title", "url"}]. Raises ProviderError when there is no key or the call fails."""
+    if not config.OPENROUTER_API_KEY:
+        raise ProviderError("No web access is set up")
+    async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10)) as web:
+        r = await web.post("https://openrouter.ai/api/v1/chat/completions",
+                           headers={"Authorization": f"Bearer {config.OPENROUTER_API_KEY}"},
+                           json={"model": f"{config.WEB_MODEL}:online", "messages": messages, "max_tokens": max_tokens,
+                                 "plugins": [{"id": "web", "max_results": 4}]})
+    if r.status_code != 200:
+        raise ProviderError(f"Web request failed ({r.status_code})")
+    message = r.json()["choices"][0]["message"]
+    text = message.get("content") or ""
+    sources, seen = [], set()
+    for note in message.get("annotations") or []:
+        cite = note.get("url_citation") or {}
+        url = str(cite.get("url") or "")
+        if url.startswith("https://") and url not in seen:
+            seen.add(url)
+            sources.append({"title": str(cite.get("title") or "")[:120], "url": url})
+    return text, sources[:3]
+
+
 async def read_image(data: bytes, mime: str) -> str:
     """The text in a photo of a page, a whiteboard or an article, plus a short note on any figure."""
     url = f"data:{mime};base64,{base64.b64encode(data).decode()}"

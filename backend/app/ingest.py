@@ -3,7 +3,7 @@ import io
 import re
 from datetime import datetime, timezone
 
-from . import db, providers
+from . import db, providers, syllabus
 
 PAGE_CHARS = 3000
 KINDS = {"pdf": "pdf", "docx": "docx", "pptx": "pptx", "txt": "txt", "md": "md"}
@@ -137,15 +137,25 @@ async def process(user_id: str, doc_id: str, data: bytes, kind: str, password: s
         return doc
 
     try:
-        update("reading", 15)
+        doc = update("reading", 15)
         import asyncio
-        pages, scanned = await asyncio.to_thread(extract, data, kind, password)
-        db.put("pages", doc_id, user_id, {"pages": pages}, parent=doc_id)
-        doc = update("chapters", 45, scanned=scanned)
-        doc["pages"] = len(pages)
-        db.put("document", doc_id, user_id, doc)
-        chapters, name = await plan(doc["title"], pages)
-        update("lesson_plan", 80)
+        if doc.get("from_plan"):                  # a study plan or topics: the pages are written, not read
+            name, pages, chapters, sources = await syllabus.build(
+                data.decode("utf-8", errors="replace"), doc.get("brief") or "", update)
+            if not pages:
+                raise IngestError("processing_failed", "I couldn't find topics to teach in that. List what you want to learn.")
+            db.put("pages", doc_id, user_id, {"pages": pages}, parent=doc_id)
+            doc = update("lesson_plan", 96)
+            doc.update(pages=len(pages), sources=sources)
+            db.put("document", doc_id, user_id, doc)
+        else:
+            pages, scanned = await asyncio.to_thread(extract, data, kind, password)
+            db.put("pages", doc_id, user_id, {"pages": pages}, parent=doc_id)
+            doc = update("chapters", 45, scanned=scanned)
+            doc["pages"] = len(pages)
+            db.put("document", doc_id, user_id, doc)
+            chapters, name = await plan(doc["title"], pages)
+            update("lesson_plan", 80)
         outline = []
         for ch in chapters:
             lessons = []

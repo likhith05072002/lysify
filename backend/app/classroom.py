@@ -439,20 +439,29 @@ class Classroom(Session):
                  if at else f"This is the first of {len(lessons) or 1} lessons.")
         wanted = (f" The student asked for this: \"{self.brief}\". Show you heard it in one short sentence; don't "
                   "describe how the class will work." if self.brief else "")
+        chapters = "; ".join(c["title"] for c in (self.doc.get("chapters") or [])[:8])
+        source = ("this course is. It was built from the student's own study plan" if self.doc.get("from_plan")
+                  else "the uploaded document is")
+        about = (f"2. Say what {source}, in 2 or 3 short sentences: its title is '{self.doc['title']}'"
+                 f"{f', and it covers: {chapters}' if chapters else ''}. A plain, basic summary of what it is about and "
+                 "who it helps, nothing deeper.\n" if not at else "")
+        step = 3 if about else 2
         text = await providers.chat([
             {"role": "system", "content": f"{TEACHER}\n\nTODAY'S LESSON TEXT:\n{self.material}"},
             {"role": "user", "content":
-                "Open the class the way a great private tutor does: SHORT. They want to get going, not hear a "
-                f"summary. {where}{wanted} Today's lesson is '{self.topic}', with these parts: {topics}. The "
+                "Open the class the way a great private tutor does. "
+                f"{where}{wanted} Today's lesson is '{self.topic}', with these parts: {topics}. The "
                 f"student is {GOALS[self.goal]} and is {LEVELS[self.level]}.\n"
-                "Say only this, in 4 or 5 short sentences, under 70 words in total:\n"
+                f"Say only this, in short sentences, under {100 if about else 70} words in total:\n"
                 "1. A warm hello.\n"
-                "2. What they'll be able to do by the end of today, and why that's worth it, in one plain sentence.\n"
-                "3. Where you're starting, and at most the two or three things coming after, named in a few words.\n"
-                "4. Finish with ONE easy question about what they already think or know about the first idea, to "
+                f"{about}"
+                f"{step}. Only then, what they'll be able to do by the end of today, and why that's worth it, in one plain "
+                "sentence. Do not start with this: the document comes first.\n"
+                f"{step + 1}. Where you're starting, and at most the two or three things coming after, named in a few words.\n"
+                f"{step + 2}. Finish with ONE easy question about what they already think or know about the first idea, to "
                 "hear from them before you teach. Then stop.\n"
-                "Do NOT explain any of the content, define terms, summarize the material or list every lesson."}],
-            max_tokens=250)
+                "Do NOT explain the content in depth, define terms or list every lesson."}],
+            max_tokens=350)
         return split_sentences(text)
 
     async def write(self, i: int) -> list[str]:

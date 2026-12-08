@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, BookOpen, ChevronDown, Hand, Headphones, MessageSquare, Mic, MicOff, Pause, Play, Sparkles } from 'lucide-react'
+import { ArrowLeft, BookOpen, Clapperboard, ChevronDown, Hand, Headphones, MessageSquare, Mic, MicOff, Pause, Play, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, type VoiceState } from '@/api'
@@ -263,7 +263,7 @@ export default function Classroom() {
           </div>
           <div className="safe-bottom border-t border-line bg-surface p-4 md:border-0 md:bg-transparent md:pb-10 md:pt-0">
             <div className="mx-auto max-w-xl">
-              <Button variant="primary" size="lg" className="w-full" onClick={() => void room.start(goal, level, brief.trim(), me.data?.profile.playback_speed ?? 1)}>
+              <Button variant="primary" size="lg" className="w-full" onClick={() => { void room.start(goal, level, brief.trim(), me.data?.profile.playback_speed ?? 1) }}>
                 <Play aria-hidden className="size-4" /> Start the class
               </Button>
             </div>
@@ -286,6 +286,9 @@ export default function Classroom() {
             <div className="mt-8 grid gap-2 sm:grid-cols-2">
               {mode === 'done' && !room.summary && <Button variant="primary" onClick={room.end} className="sm:col-span-2">See my summary</Button>}
               {mode === 'time_limit' && <ButtonLink variant="primary" to="/app/upgrade" className="sm:col-span-2">Get more tutor time</ButtonLink>}
+              <ButtonLink to={`/app/recap/${documentId}?view=recap`} className="sm:col-span-2">
+                <Clapperboard aria-hidden className="size-4" /> Watch a video of it
+              </ButtonLink>
               <ButtonLink to={`/app/quiz?document=${documentId}`}>Test me on it</ButtonLink>
               <ButtonLink to={`/app/documents/${documentId}`}>Back to the course</ButtonLink>
             </div>

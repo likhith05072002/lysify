@@ -16,6 +16,7 @@ from app.voice import Turns
 def fresh(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path)
     monkeypatch.setattr(config, "GOOGLE_CLIENT_ID", "")
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "")     # tests never reach the web
     monkeypatch.setattr(config, "PUBLIC_URL", "")
     monkeypatch.setattr(config, "DEV_LOGIN", True)
     monkeypatch.setattr(db, "_conn", None)
@@ -382,3 +383,295 @@ def test_testers_need_the_access_code(monkeypatch):
         for _ in range(8):
             c.post("/api/auth/test", data={"name": "x", "code": "nope"})
         assert c.post("/api/auth/test", data={"name": "x", "code": "letmein123"}).status_code == 429
+
+
+# ─── recap ───
+
+def test_recap_blocks_are_cleaned_and_thin_ones_rejected():
+    from app import recap
+    ok = recap.clean("flow", {"title": "T" * 500, "steps": [{"label": "a"}, {"label": "b", "detail": "x"}, {"label": "c"}, "junk"]})
+    assert ok and len(ok["title"]) <= 80 and len(ok["steps"]) == 3
+    assert recap.clean("flow", {"steps": [{"label": "a"}]}) is None                 # too few to show as a process
+    assert recap.clean("chart", {"points": [{"label": "a", "value": "n/a"}] * 4}) is None   # no real numbers
+    assert recap.clean("chart", {"points": [{"label": "a", "value": "1,200"}, {"label": "b", "value": 3}, {"label": "c", "value": 5}]})["points"][0]["value"] == 1200
+    assert recap.clean("equation", {"steps": [{"latex": "$x^2$", "note": ""}]})["steps"][0]["latex"] == "x^2"
+    assert recap.clean("recall", {"question": "Why?"}) is None
+    assert recap.clean("nonsense", {"a": 1}) is None
+    assert recap.clean("bullets", "not even a dict") is None
+    assert recap.fallback({"narration": "One. Two! Three?"})["block"] == "bullets"
+
+
+def test_a_drawn_picture_cannot_run_anything():
+    from app import recap
+    dirty = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" onload="alert(1)"><script>alert(1)</script>'
+             '<g class="step" onclick="x()"><rect x="1" y="2" width="30" height="30" fill="#4f3fc4" style="fill:url(http://e.com/a)"/>'
+             '<image href="http://evil.example/x.png"/><foreignObject><div>hi</div></foreignObject>'
+             '<text x="5" y="5">Hello</text><a href="javascript:alert(1)"><text>no</text></a></g></svg>')
+    clean = recap.clean_svg(dirty)
+    assert clean and "<rect" in clean and "Hello" in clean
+    for bad in ("script", "onload", "onclick", "image", "foreignObject", "javascript", "evil.example", "style", "<a"):
+        assert bad not in clean, bad
+    assert recap.clean_svg("<div>not svg</div>") is None
+    assert recap.clean_svg("<svg><g") is None
+
+
+def test_the_recap_is_made_in_the_background_and_belongs_to_its_owner(monkeypatch):
+    from app import recap
+
+    async def chat_json(messages, max_tokens=0):
+        system = messages[0]["content"]
+        if "study plan" in system:
+            return {"chapters": [{"title": "C", "lessons": [{"title": "L", "start_page": 1, "end_page": 99}]}]}
+        if "ONE extra scene" in system:
+            return {"block": "bullets", "idea": "x", "narration": "This goes beyond your notes."}
+        if "Block: " not in system and "recap video made of scenes" not in system:
+            return {"sentences": [{"text": "Cells use ATP.", "page": 1}]}
+        if "recap video made of scenes" in system:
+            return {"title": "Cells", "scenes": [
+                {"block": "title", "idea": "i", "narration": "Welcome to cells.", "extra": False},
+                {"block": "flow", "idea": "steps", "narration": "First this, then that.", "extra": False},
+                {"block": "recall", "idea": "ask", "narration": "Quick check, what makes ATP?", "extra": False},
+                {"block": "takeaways", "idea": "end", "narration": "That is it.", "extra": False}]}
+        block = messages[0]["content"].split("Block: ")[1].split("\n")[0]
+        data = {"title": {"title": "Cells", "subtitle": "s"},
+                "flow": {"title": "F", "steps": [{"label": "a"}, {"label": "b"}, {"label": "c"}]},
+                "recall": {"question": "q", "answer": "a"},
+                "takeaways": {"items": ["one", "two"]},
+                "bullets": {"items": [{"head": "a", "text": "b"}, {"head": "c", "text": "d"}]}}
+        return data[block]
+
+    async def audio(text, voice):
+        return providers.wav(b"\0\0" * 24000, 24000)           # one second
+    monkeypatch.setattr(providers, "chat_json", chat_json)
+    monkeypatch.setattr(providers, "lesson_audio", audio)
+    with TestClient(app) as c:
+        signed_in(c)
+        doc = ready_doc(c)
+        assert c.get(f"/api/documents/{doc['id']}/recap").json()["status"] == "none"
+        assert c.post(f"/api/documents/{doc['id']}/recap").json()["status"] == "planning"
+        got = {}
+        for _ in range(100):
+            got = c.get(f"/api/documents/{doc['id']}/recap").json()
+            if got["status"] in ("ready", "failed"):
+                break
+            time.sleep(0.1)
+        assert got["status"] == "ready" and got["title"] == "Cells"
+        assert [s["block"] for s in got["scenes"]] == ["title", "flow", "recall", "bullets", "takeaways"]
+        assert [s["extra"] for s in got["scenes"]] == [False, False, False, True, False]     # the "beyond your notes" scene
+        seconds = {s["block"]: s["seconds"] for s in got["scenes"]}
+        assert seconds["flow"] == 1.0 and seconds["recall"] == 7.0       # question, five quiet seconds, answer
+        recall = next(s for s in got["scenes"] if s["block"] == "recall")["data"]
+        assert (recall["think_from"], recall["think_to"]) == (1.0, 6.0)
+        audio_bytes = c.get(f"/api/documents/{doc['id']}/recap/audio/1")
+        assert audio_bytes.status_code == 200 and audio_bytes.content[:4] == b"RIFF"
+        # asking again does not start it a second time
+        assert c.post(f"/api/documents/{doc['id']}/recap").json()["status"] == "ready"
+        # nobody else can see it
+        with TestClient(app) as other:
+            other.post("/api/auth/test", data={"name": "x", "code": "y"})
+            assert other.get(f"/api/documents/{doc['id']}/recap").status_code == 401
+        # deleting the course takes the recap with it
+        assert c.delete(f"/api/documents/{doc['id']}").status_code == 204
+        assert db.get("recap", doc["id"]) is None
+        assert not recap.audio_path(doc["id"], 1).exists()
+
+
+def test_a_recap_that_cannot_be_planned_says_so(monkeypatch):
+    async def broken(messages, max_tokens=0):
+        raise providers.ProviderError("down")
+    with TestClient(app) as c:
+        signed_in(c)
+        doc = ready_doc(c)
+        monkeypatch.setattr(providers, "chat_json", broken)
+        c.post(f"/api/documents/{doc['id']}/recap")
+        for _ in range(50):
+            got = c.get(f"/api/documents/{doc['id']}/recap").json()
+            if got["status"] in ("ready", "failed"):
+                break
+            time.sleep(0.1)
+        assert got["status"] == "failed"
+
+
+def test_a_chart_of_equal_bars_is_refused():
+    from app import recap
+    same = [{"label": c, "value": 1} for c in "abcd"]
+    assert recap.clean("chart", {"points": same}) is None
+    assert recap.clean("chart", {"points": same[:3] + [{"label": "e", "value": 2}]})
+
+
+def test_the_extra_scene_uses_the_web_when_it_can_and_names_its_sources(monkeypatch):
+    import asyncio
+    from app import recap
+
+    async def web_json(messages, max_tokens=0):
+        return ({"block": "definition", "idea": "x", "narration": "This goes beyond your notes."},
+                [{"title": "Page", "url": "https://example.org/a"}])
+
+    async def chat_json(messages, max_tokens=0):
+        raise AssertionError("the model without web access must not be needed")
+
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(recap.providers, "web_json", web_json)
+    monkeypatch.setattr(recap.providers, "chat_json", chat_json)
+    got = asyncio.run(recap.beyond("material"))
+    assert got["extra"] is True and got["sources"] == [{"title": "Page", "url": "https://example.org/a"}]
+
+    async def broken(messages, max_tokens=0):
+        raise recap.providers.ProviderError("down")
+
+    async def plain(messages, max_tokens=0):
+        return {"block": "bullets", "idea": "x", "narration": "Beyond your notes."}
+
+    monkeypatch.setattr(recap.providers, "web_json", broken)
+    monkeypatch.setattr(recap.providers, "chat_json", plain)
+    assert asyncio.run(recap.beyond("material"))["sources"] == []     # search failed: what the model knows
+
+
+def test_an_image_scene_needs_a_search_and_points_and_falls_back_without_a_picture(monkeypatch):
+    import asyncio
+    from app import recap
+    assert recap.clean("image", {"query": "heart anatomy", "points": [{"text": "a"}]}) is None
+    assert recap.clean("image", {"title": "t", "points": [{"text": "a"}, {"text": "b"}]}) is None
+    ok = recap.clean("image", {"title": "t", "query": "heart anatomy", "points": [{"head": "h", "text": "a"}, {"text": "b"}]})
+    assert ok["query"] == "heart anatomy" and len(ok["points"]) == 2
+
+    async def chat_json(messages, max_tokens=0):
+        return {"title": "t", "query": "heart anatomy", "points": [{"text": "a"}, {"text": "b"}]}
+
+    async def nothing(query, want):
+        return None
+
+    monkeypatch.setattr(recap.providers, "chat_json", chat_json)
+    monkeypatch.setattr(recap.images, "find", nothing)
+    shown = asyncio.run(recap.design({"block": "image", "idea": "i", "narration": "The heart pumps blood."}, "m", "doc_x", 0))
+    assert shown["block"] == "bullets"                                  # no picture found: a plain scene
+
+
+def test_the_newer_blocks_are_cleaned_and_rejected_when_too_thin():
+    from app import recap
+    cards = {"cards": [{"term": "A", "meaning": "a thing"}, {"term": "B", "meaning": "b thing"}]}
+    assert recap.clean("cards", cards) is None                                  # fewer than three
+    cards["cards"].append({"term": "C", "meaning": "c thing", "example": "e"})
+    assert len(recap.clean("cards", cards)["cards"]) == 3
+    kept = recap.clean("statement", {"statement": "Energy is never created", "emphasis": ["never", "missing"]})
+    assert kept["emphasis"] == ["never"]                                        # only words that are in the statement
+    code = recap.clean("code", {"code": "a = 1\nb = 2", "steps": [{"lines": [1, 9], "note": "n"}, {"lines": [9], "note": "x"}]})
+    assert code["steps"] == [{"lines": [1], "note": "n"}]                       # line 9 does not exist
+    assert recap.clean("code", {"code": "one line"}) is None
+    table = recap.clean("table", {"columns": ["A", "B"], "rows": [{"label": "x", "cells": ["1"]}, {"label": "y", "cells": ["2", "3"]}], "highlight": 7})
+    assert table["rows"][0]["cells"] == ["1", ""] and table["highlight"] == -1
+    assert recap.clean("steps", {"steps": [{"line": "a"}, {"line": "b"}]}) is None
+    assert recap.clean("venn", {"sets": [{"name": "A", "only": ["x"]}, {"name": "B", "only": []}]}) is None
+    nodes = [{"label": "a"}, {"label": "b"}, {"label": "c", "shape": "blob"}]
+    sketch = recap.clean("sketch", {"nodes": nodes, "links": [{"from": 0, "to": 1}, {"from": 1, "to": 2}, {"from": 2, "to": 2}, {"from": 0, "to": 9}]})
+    assert [n["shape"] for n in sketch["nodes"]] == ["box", "box", "box"] and len(sketch["links"]) == 2
+
+
+def test_the_full_video_is_made_chapter_by_chapter(monkeypatch):
+    from app import recap
+
+    async def chat_json(messages, max_tokens=0):
+        system = messages[0]["content"]
+        if "study plan" in system:
+            return {"chapters": [{"title": "C", "lessons": [{"title": "L", "start_page": 1, "end_page": 99}]}]}
+        if "ONE extra scene" in system:
+            raise AssertionError("the full video has no extra scene")
+        if "Block: " not in system and "recap video made of scenes" not in system:
+            return {"sentences": [{"text": "Cells use ATP.", "page": 1}]}
+        if "recap video made of scenes" in system:
+            assert "this is a lesson" in system.lower() and "about 12 minutes" in system   # the lesson style, and the length asked for
+            return {"title": "Cells", "scenes": [
+                {"block": "title", "idea": "i", "narration": "Welcome.", "extra": False},
+                {"block": "cards", "idea": "points", "narration": "Three ideas.", "extra": False},
+                {"block": "bullets", "idea": "more", "narration": "More.", "extra": False},
+                {"block": "takeaways", "idea": "end", "narration": "Done.", "extra": False}]}
+        block = messages[0]["content"].split("Block: ")[1].split("\n")[0]
+        data = {"title": {"title": "Cells", "subtitle": "s"},
+                "cards": {"cards": [{"term": "a", "meaning": "b"}, {"term": "c", "meaning": "d"}, {"term": "e", "meaning": "f"}]},
+                "takeaways": {"items": ["one", "two"]},
+                "bullets": {"items": [{"head": "a", "text": "b"}, {"head": "c", "text": "d"}]}}
+        return data[block]
+
+    async def audio(text, voice):
+        return providers.wav(b"\0\0" * 24000, 24000)
+    monkeypatch.setattr(providers, "chat_json", chat_json)
+    monkeypatch.setattr(providers, "lesson_audio", audio)
+    with TestClient(app) as c:
+        signed_in(c)
+        doc = ready_doc(c)
+        assert c.get(f"/api/documents/{doc['id']}/lecture").json()["parts"] == []
+        plan = c.get(f"/api/documents/{doc['id']}/video-plan").json()
+        assert plan["recap"]["max"] == 30 and plan["full"]["videos"][0]["title"] == "C"
+        assert c.post(f"/api/documents/{doc['id']}/lecture").json()["making"] is True
+        info = {}
+        for _ in range(100):
+            info = c.get(f"/api/documents/{doc['id']}/lecture").json()
+            if info["parts"] and info["parts"][0]["status"] in ("ready", "failed") and not info["making"]:
+                break
+            time.sleep(0.1)
+        part = info["parts"][0]
+        assert part["status"] == "ready" and part["title"] == "C" and part["ready"] == 4 and part["seconds"] == 4
+        scenes = c.get(f"/api/documents/{doc['id']}/recap?part=0").json()["scenes"]
+        assert [x["block"] for x in scenes] == ["title", "cards", "bullets", "takeaways"] and not any(x["extra"] for x in scenes)
+        assert c.get(f"/api/documents/{doc['id']}/recap/audio/1?part=0").content[:4] == b"RIFF"
+        assert c.get(f"/api/documents/{doc['id']}/recap/audio/1").status_code == 404      # the short recap is separate
+        assert c.get(f"/api/documents/{doc['id']}/recap").json()["status"] == "none"
+        assert c.delete(f"/api/documents/{doc['id']}").status_code == 204
+        assert not recap.audio_path(recap.part_key(doc["id"], 0), 1).exists()
+
+
+def test_video_length_helpers():
+    from app import recap
+    b = recap.video_bounds(25)
+    assert b["recap"]["min"] <= b["recap"]["default"] <= b["recap"]["max"] == 30 and b["full"]["max"] == 30
+    assert recap.video_shape(1800, False)[0] == 40 and recap.video_shape(240, False)[0] < 12
+    short, long_ = recap.video_shape(240, False), recap.video_shape(1800, False)
+    assert long_[1] > short[1]                                   # a longer video explains more per scene
+    lesson = lambda t, n: {"title": t, "start_page": n, "end_page": n, "chars": 1000}
+    chapters = [{"title": "A", "lessons": [lesson(f"a{i}", i) for i in range(1, 9)]}, {"title": "B", "lessons": [lesson("b", 9)]}]
+    units = recap.plan_units(chapters, 1800)
+    assert sum(u["seconds"] for u in units) in range(1795, 1806)
+    assert all(u["seconds"] <= 650 for u in units) and len(units) >= 3
+    assert sorted(t for u in units for t in u["lessons"]) == sorted(["b"] + [f"a{i}" for i in range(1, 9)])
+
+
+def test_a_study_plan_becomes_a_course(monkeypatch):
+    async def chat_json(messages, max_tokens=0):
+        assert "study plan or the topics" in messages[0]["content"]
+        return {"course_title": "Python basics", "chapters": [{"title": "Week 1", "lessons": [
+            {"title": "Variables", "covers": "names and values"}, {"title": "Loops", "covers": "for and while"}]}]}
+
+    async def web_text(messages, max_tokens=0):
+        return "## Heading\n**Bold** idea [1] explained [here](https://x.test/a). " * 10, [{"title": "X", "url": "https://x.test/a"}]
+    monkeypatch.setattr(providers, "chat_json", chat_json)
+    monkeypatch.setattr(providers, "web_text", web_text)
+    with TestClient(app) as c:
+        signed_in(c)
+        made = c.post("/api/documents", data={"text": "Week 1: variables, loops", "from_plan": "true", "rights_confirmed": "true"}).json()
+        for _ in range(100):
+            doc = c.get(f"/api/documents/{made['id']}").json()
+            if doc["status"]["stage"] in ("ready", "failed"):
+                break
+            time.sleep(0.1)
+        assert doc["status"]["stage"] == "ready", doc["status"]
+        assert doc["title"] == "Python basics" and doc["from_plan"] and doc["pages"] == 2
+        assert [s["url"] for s in doc["sources"]] == ["https://x.test/a"]
+        lessons = c.get(f"/api/documents/{doc['id']}/outline").json()["chapters"][0]["lessons"]
+        assert [le["title"] for le in lessons] == ["Variables", "Loops"]
+        page = str(c.get(f"/api/documents/{doc['id']}/pages/1").json())
+        assert "Variables" in page and "**" not in page and "https://" not in page and "[1]" not in page
+
+
+def test_a_plan_with_nothing_to_teach_fails_plainly(monkeypatch):
+    async def chat_json(messages, max_tokens=0):
+        return {"chapters": []}
+    monkeypatch.setattr(providers, "chat_json", chat_json)
+    with TestClient(app) as c:
+        signed_in(c)
+        made = c.post("/api/documents", data={"text": "hello", "from_plan": "true", "rights_confirmed": "true"}).json()
+        for _ in range(100):
+            doc = c.get(f"/api/documents/{made['id']}").json()
+            if doc["status"]["stage"] in ("ready", "failed"):
+                break
+            time.sleep(0.1)
+        assert doc["status"]["stage"] == "failed" and "topics" in doc["status"]["error"]["message"]
