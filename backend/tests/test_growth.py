@@ -186,6 +186,11 @@ def test_a_made_example_stays_a_draft_until_it_is_published(monkeypatch, tmp_pat
     assert asked["from_plan"] is False                               # real notes are taught as they are, not rewritten
 
 
+def test_a_long_quiz_answer_is_not_cut_short():
+    answer = "The first search compares vectors made separately, so it only matches topics. " * 4
+    assert recap.clean("recall", {"question": "Why?", "answer": answer})["answer"] == answer.strip()
+
+
 def test_removing_a_citation_leaves_a_whole_sentence():
     for before, after in (
         ("Text that answers your question as detailed on [pinecone.io](https://x.io/a).", "Text that answers your question."),

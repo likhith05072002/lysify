@@ -59,7 +59,7 @@ CATALOGUE: dict[str, dict] = {
     "stat": {"use": "one striking number that is worth remembering",
              "fields": '{"value": number, "prefix": "", "suffix": "", "caption": "what the number means"}'},
     "recall": {"use": "a question for the student to answer in their head before the answer appears (use 2 or 3 per recap, spread out)",
-               "fields": '{"question": "", "answer": "one short sentence"}'},
+               "fields": '{"question": "", "answer": "one short sentence, 25 words at most"}'},
     "takeaways": {"use": "the closing scene: the 3 to 5 things to remember",
                   "fields": '{"title": "", "items": ["short sentence"]}'},
     "pipeline": {"use": "a data or material pipeline where things flow in, are changed stage by stage, and come out "
@@ -361,7 +361,8 @@ def clean(block: str, raw: dict) -> dict | None:
         return {"value": _num(d.get("value")), "prefix": _s(d.get("prefix"), 6), "suffix": _s(d.get("suffix"), 12),
                 "caption": _s(d.get("caption"), 120)}
     if block == "recall":
-        return {"question": _s(d.get("question"), 180), "answer": _s(d.get("answer"), 180)} \
+        # the answer is read aloud, so cutting it would stop the voice in mid-sentence
+        return {"question": _s(d.get("question"), 240), "answer": _s(d.get("answer"), 400)} \
             if d.get("question") and d.get("answer") else None
     if block == "takeaways":
         items = [_s(i, 150) for i in _list(d.get("items"), 5) if i]
