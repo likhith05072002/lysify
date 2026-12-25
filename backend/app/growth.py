@@ -18,6 +18,8 @@ from pathlib import Path
 
 from . import config, db, recap
 
+PUBLIC = ("This video is for the public. The viewer has no notes or document, so never mention them, and never call it a "
+          "recap. Open with the question it answers.")
 HOUSE = "usr_lysify"                  # owns the example videos made from the command line
 SITE = "https://lysify.online"
 TITLE = "Lysify: an AI tutor you can interrupt"
@@ -229,7 +231,7 @@ async def make_example(slug: str, minutes: float, topics: str, summary: str) -> 
     if doc["status"]["stage"] != "ready":
         sys.exit(f"Not made: {doc['status']['error']}")
     lessons = [db.get("lesson", i)["title"] for ch in doc["chapters"] for i in ch["lesson_ids"]]
-    await recap.make(HOUSE, doc_id, db.get("pages", doc_id)["pages"], "", voices.lesson(None)["engine_voice"],
+    await recap.make(HOUSE, doc_id, db.get("pages", doc_id)["pages"], PUBLIC, voices.lesson(None)["engine_voice"],
                      target_s=minutes * 60, topics=lessons)
     await providers.close()
     item = share(HOUSE, doc_id, None)

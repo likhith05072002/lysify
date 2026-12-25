@@ -120,7 +120,7 @@ export default function Landing() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink variant="primary" size="lg" to="/signin">Start learning free</ButtonLink>
-            <ButtonLink variant="ghost" size="lg" to="/#how">How it works</ButtonLink>
+            <ButtonLink variant="ghost" size="lg" to="/#class"><Volume2 aria-hidden className="size-4" /> Hear a real class</ButtonLink>
           </div>
           <p className="mt-4 text-sm text-text-3">Free to try in your browser. No account, no card.</p>
         </div>
@@ -155,18 +155,18 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="border-y border-line bg-surface">
+      <section id="class" className="scroll-mt-4 border-y border-line bg-surface">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-2 md:py-24">
           <div>
             <p className="text-sm font-medium text-accent-text">Interview practice</p>
             <h2 className="mt-2 text-3xl font-semibold tracking-tight">It doesn’t just explain. It makes you explain.</h2>
             <p className="mt-4 text-lg leading-relaxed text-text-2">Tell it you’re preparing for an interview. It teaches a topic, asks you to explain it back the way you would to an interviewer, then tells you exactly what was missing and how to say it better.</p>
           </div>
-          <div className="space-y-3 rounded-2xl border border-line bg-bg p-5 text-[15px] leading-relaxed">
-            <p className="text-text-2"><span className="font-medium text-text">Tutor:</span> In an interview, how would you explain what a cache is?</p>
-            <p className="ml-8 rounded-2xl rounded-br-md bg-accent px-4 py-2.5 text-on-accent">It keeps results so the next time it’s quicker, and when it’s full you remove old stuff.</p>
-            <p className="text-text-2"><span className="font-medium text-text">Tutor:</span> Good start. But you skipped the word that matters most: <span className="font-medium text-text">expensive</span>. A cache only pays off when the work you’re avoiding is costly, like a slow database query. Try again with that in.</p>
-          </div>
+          <figure className="mx-auto w-full max-w-[320px]">
+            <video controls playsInline preload="none" poster="/real-class.jpg" aria-label="A real class: the student interrupts the tutor, then explains the topic back and is corrected. The words are shown on screen."
+              className="aspect-[9/16] w-full rounded-2xl border border-line bg-bg shadow-float"><source src="/real-class.mp4" type="video/mp4" /></video>
+            <figcaption className="mt-3 text-center text-sm text-text-3">A real class, 50 seconds. Turn the sound on.</figcaption>
+          </figure>
         </div>
       </section>
 
