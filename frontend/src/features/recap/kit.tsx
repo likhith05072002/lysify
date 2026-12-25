@@ -74,8 +74,8 @@ export function Drift() {
   )
 }
 
-/** Which scene is playing, so a block can ask for its own picture, and the pages a scene drew on. */
-export const SceneContext = createContext<{ documentId: string; index: number; sources: { title: string; url: string }[]; part?: number }>({ documentId: '', index: 0, sources: [] })
+/** Which scene is playing, the address of its picture, and the pages it drew on. */
+export const SceneContext = createContext<{ image: string | null; index: number; sources: { title: string; url: string }[]; part?: number }>({ image: null, index: 0, sources: [] })
 
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' } }
 

@@ -1,7 +1,8 @@
 import { Menu, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ButtonLink, IconButton, Logo } from '@/components/ui'
+import { tally } from '@/app/source'
 
 const LINKS = [['/#how', 'How it works'], ['/#features', 'Features'], ['/#pricing', 'Pricing']] as const
 
@@ -18,6 +19,7 @@ function glideTo(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
 
 export function SiteFrame({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
+  useEffect(() => tally('visit'), [])
   return (
     <>
       <header className="safe-top border-b border-line">
@@ -54,16 +56,17 @@ export function SiteFrame({ children }: { children: ReactNode }) {
   )
 }
 
-export function Legal({ title, sections }: { title: string; sections: string[] }) {
+export function Legal({ title, updated, intro, sections }: { title: string; updated: string; intro: string; sections: [string, string[]][] }) {
   return (
     <SiteFrame>
       <article className="mx-auto max-w-2xl px-5 py-16">
-        <h1 className="text-4xl font-semibold">{title}</h1>
-        <p className="mt-4 rounded-md border border-dashed border-warning bg-warning-soft p-3 font-medium text-warning">Placeholder text. Replace with reviewed legal copy before launch.</p>
-        {sections.map((s) => (
-          <section key={s} className="mt-8">
-            <h2 className="text-xl font-semibold">{s}</h2>
-            <p className="reading mt-2 text-text-2">[REPLACE: {s.toLowerCase()} text]</p>
+        <h1 className="text-4xl font-semibold tracking-tight">{title}</h1>
+        <p className="mt-2 text-sm text-text-3">Last changed {updated}</p>
+        <p className="mt-6 text-lg leading-relaxed">{intro}</p>
+        {sections.map(([heading, paragraphs]) => (
+          <section key={heading} className="mt-9">
+            <h2 className="text-xl font-semibold">{heading}</h2>
+            {paragraphs.map((text) => <p key={text} className="mt-2.5 leading-relaxed text-text-2">{text}</p>)}
           </section>
         ))}
       </article>

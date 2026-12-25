@@ -460,6 +460,30 @@ export function createMockApi(): Api {
       save()
       if (import.meta.env.VITE_PREVIEW !== 'true') location.assign(returnTo)
     },
+    async signInOptions() {
+      return { google: true, guest: true, code: false, guest_seconds: 1200 }
+    },
+    async startAsGuest() {
+      await wait(300)
+      state.signedIn = true
+      Object.assign(state.user, { guest: true, onboarded: true, age_confirmed: true, terms_accepted_at: now() })
+      save()
+      return structuredClone(state.user)
+    },
+    async tally() {},
+    async contact() {
+      await wait(200)
+    },
+    async shareVideo() {
+      return { path: '/watch/demo' }
+    },
+    async stopSharing() {},
+    async exampleVideos() {
+      return { items: [] }
+    },
+    async sharedVideo() {
+      throw new ApiError(404, 'not_found', 'Not found.')
+    },
     async me() {
       await wait(80)
       if (!state.signedIn) throw new ApiError(401, 'unauthorized', 'Please sign in.')

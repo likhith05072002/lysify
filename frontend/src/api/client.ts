@@ -101,6 +101,10 @@ export function createClient(): Api {
       // A full-page navigation: the server sets the HttpOnly cookie and redirects back.
       location.assign(`/api/auth/google/start?return_to=${e(returnTo)}`)
     },
+    signInOptions: () => get('/auth/options'),
+    startAsGuest: (source) => post('/auth/guest', { agreed: true, source }),
+    tally: (name, source) => post('/event', { name, source }),
+    contact: (message, email) => post('/contact', { message, email }),
     me: () => get('/auth/me'),
     logout: () => post('/auth/logout'),
     updateProfile: (patch) => request('PATCH', '/profile', patch),
@@ -141,6 +145,10 @@ export function createClient(): Api {
     videoPlan: (id, minutes) => get(`/documents/${e(id)}/video-plan${minutes === undefined ? '' : `?minutes=${minutes}`}`),
     lecture: (id) => get(`/documents/${e(id)}/lecture`),
     startLecture: (id, force, minutes) => post(`/documents/${e(id)}/lecture?${new URLSearchParams({ ...(force ? { force: 'true' } : {}), ...(minutes === undefined ? {} : { minutes: String(minutes) }) })}`),
+    shareVideo: (id, part) => post(`/documents/${e(id)}/share${part === undefined ? '' : `?part=${part}`}`),
+    stopSharing: (id, part) => request('DELETE', `/documents/${e(id)}/share${part === undefined ? '' : `?part=${part}`}`),
+    exampleVideos: () => get('/shared'),
+    sharedVideo: (name) => get(`/shared/${e(name)}`),
     outline: (id) => get(`/documents/${e(id)}/outline`),
     documentPage: (id, n) => get(`/documents/${e(id)}/pages/${n}`),
     lesson: (id) => get(`/lessons/${e(id)}`),

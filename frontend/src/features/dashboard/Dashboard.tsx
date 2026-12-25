@@ -7,6 +7,7 @@ import { duration, errorText, greeting, hours, relative } from '@/components/for
 import { useMediaQuery, useTitle } from '@/components/hooks'
 import { Button, ButtonLink, cx, ErrorState, Modal, Skeleton } from '@/components/ui'
 import { queryClient, useDocuments, useMe, useProgress, useUsage } from '@/app/session'
+import { GuestNote } from '@/features/auth/GuestNote'
 import { UploadArea } from '@/features/upload/UploadArea'
 
 const isReady = (d: Document) => d.status.stage === 'ready' && !!d.current_lesson_id
@@ -172,6 +173,7 @@ export default function Dashboard() {
         )}
       </header>
 
+      {!empty && <GuestNote className="mt-6" />}
       {!empty && <AtAGlance hasCourses={!!docs.length} />}
       {documents.error && <div className="mt-6"><ErrorState error={documents.error} retry={() => void documents.refetch()} /></div>}
       {error && <p role="alert" className="mt-4 text-error">{error}</p>}

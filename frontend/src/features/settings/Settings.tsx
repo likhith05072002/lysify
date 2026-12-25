@@ -7,6 +7,7 @@ import { useTitle } from '@/components/hooks'
 import { Button, Card, cx, ErrorState, Field, IconButton, inputClass, Modal, PageHeader, Segmented, Skeleton } from '@/components/ui'
 import { queryClient, useMe, useVoices } from '@/app/session'
 import { applyTheme } from '@/app/theme'
+import { GuestNote } from '@/features/auth/GuestNote'
 import { PlanAndUsage } from '@/features/billing/Upgrade'
 import { SPEEDS } from '@/features/player/Controls'
 
@@ -93,7 +94,8 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Account">{user.email}</PageHeader>
+      <PageHeader title="Account">{user.guest ? 'Guest' : user.email}</PageHeader>
+      <GuestNote className="mb-6" />
       <p role="status" className="-mt-6 mb-2 min-h-6 text-sm text-success">{status}</p>
       {error && <p role="alert" className="text-error">{error}</p>}
 
@@ -129,8 +131,8 @@ export default function Settings() {
       <Section title="Your data">
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void download()}><Download aria-hidden className="size-4" /> Download my data</Button>
-          <Button onClick={() => void api.logout().then(leave).catch((e) => setError(errorText(e)))}>Sign out</Button>
-          <Button variant="danger" onClick={() => setDeleting(true)}>Delete my account</Button>
+          {!user.guest && <Button onClick={() => void api.logout().then(leave).catch((e) => setError(errorText(e)))}>Sign out</Button>}
+          <Button variant="danger" onClick={() => setDeleting(true)}>{user.guest ? 'Delete everything' : 'Delete my account'}</Button>
         </div>
       </Section>
 
@@ -148,12 +150,12 @@ export default function Settings() {
         </Section>
       )}
 
-      <Modal open={deleting} onClose={() => { setDeleting(false); setConfirm('') }} title="Delete your account?">
+      <Modal open={deleting} onClose={() => { setDeleting(false); setConfirm('') }} title={user.guest ? 'Delete everything?' : 'Delete your account?'}>
         <p>This permanently deletes your documents, lessons, conversations and progress. Download your data first if you want a copy.</p>
         <div className="mt-4"><Field label="Type DELETE to confirm"><input className={inputClass} value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field></div>
         <div className="mt-4 flex justify-end gap-2">
           <Button onClick={() => setDeleting(false)}>Cancel</Button>
-          <Button variant="danger" disabled={confirm !== 'DELETE'} onClick={() => void api.deleteAccount().then(leave).catch((e) => setError(errorText(e)))}>Delete account</Button>
+          <Button variant="danger" disabled={confirm !== 'DELETE'} onClick={() => void api.deleteAccount().then(leave).catch((e) => setError(errorText(e)))}>Delete</Button>
         </div>
       </Modal>
     </>

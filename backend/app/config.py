@@ -37,6 +37,17 @@ DEV_LOGIN = env("DEV_LOGIN", "1") == "1"
 TEST_ACCESS_CODE = env("TEST_ACCESS_CODE", "")
 SESSION_SECRET = env("SESSION_SECRET", "") or secrets.token_urlsafe(32)
 
+# Trying Lysify without an account. The daily numbers cap what strangers can cost; GUESTS_PER_DAY=0 turns it off.
+GUESTS_PER_DAY = int(env("GUESTS_PER_DAY", "40"))
+GUESTS_PER_VISITOR = 3                              # a day, by address
+GUEST_SECONDS = int(env("GUEST_SECONDS", "1200"))   # tutor time in all
+GUEST_COURSES = 3
+GUEST_DAYS = 31                                     # unseen for this long, a guest is deleted: their cookie is dead by then
+GUEST_VIDEO_MINUTES = 12                            # a day
+VIDEO_MINUTES = 60                                  # a day, with an account
+COURSES_PER_DAY = 20
+WRITES_PER_DAY = 600                                # any one person, so a script cannot run up the bill
+
 MAX_BYTES = 50 * 1024 * 1024
 MAX_PAGES = 600
 FREE_SECONDS = int(env("FREE_SECONDS", "3600"))

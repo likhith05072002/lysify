@@ -30,8 +30,13 @@ export interface User {
   age_confirmed: boolean
   terms_accepted_at: ISODate | null
   onboarded: boolean
+  /** Trying Lysify without an account. */
+  guest?: boolean
   profile: Profile
 }
+
+/** Which ways in are open right now. */
+export interface SignInOptions { google: boolean; guest: boolean; code: boolean; guest_seconds: number }
 
 export type ProfilePatch = Partial<Profile> & {
   name?: string
@@ -269,6 +274,9 @@ export interface RecapScene {
 export interface LecturePart { part: number; title: string; status: Recap['status']; ready: number; total: number; seconds: number; planned_minutes: number }
 export interface Lecture { making: boolean; minutes: number | null; parts: LecturePart[] }
 export interface Recap { status: 'none' | 'planning' | 'working' | 'ready' | 'failed'; title: string; total: number; minutes?: number | null; scenes: RecapScene[] }
+/** A video anyone with the link can watch. `listed`: one of our own examples. */
+export interface SharedVideo { title: string; summary: string; seconds: number; listed: boolean; scenes: RecapScene[] }
+export interface ExampleVideo { slug: string; title: string; summary: string; seconds: number }
 /** What the length slider offers: the shortest that still covers every topic, a sensible default, and the longest. */
 export interface LengthRange { min: number; default: number; max: number }
 /** The chosen total for the full video, and how it would be divided into videos. Nothing is made yet. */

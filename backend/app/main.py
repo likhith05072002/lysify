@@ -17,9 +17,10 @@ from urllib.parse import urlencode, urlparse
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, File, Form, Request, UploadFile, WebSocket
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response,
+                               StreamingResponse)
 
-from . import config, db, ingest, providers, recap, study, syllabus, usage, voices
+from . import config, db, growth, ingest, providers, recap, study, syllabus, usage, voices
 from .classroom import Classroom
 from .voice import Session
 
@@ -53,6 +54,14 @@ def background(coroutine):
     task.add_done_callback(tasks.discard)
 
 
+async def forget_old_guests():
+    """Once a day, delete guests who can no longer get back in, with everything they made."""
+    while True:
+        for guest in growth.expired_guests():
+            _delete_everything(guest["id"])
+        await asyncio.sleep(86400)
+
+
 @asynccontextmanager
 async def lifespan(_app):
     for doc in db.find("document"):              # processing interrupted by a restart
@@ -60,7 +69,10 @@ async def lifespan(_app):
             doc["status"].update(stage="failed", error={"code": "processing_failed",
                                                         "message": "Processing was interrupted. Try again."})
             db.put("document", doc["id"], doc["user_id"], doc)
+    background(forget_old_guests())
     yield
+    for task in list(tasks):
+        task.cancel()
     await providers.close()
 
 
@@ -121,22 +133,37 @@ def current_user(request: Request) -> dict:
     origin = request.headers.get("origin")       # cookie auth: refuse cross-site writes
     if request.method != "GET" and origin and urlparse(origin).netloc != request.headers.get("host"):
         raise ApiError(403, "bad_origin", "Request refused.")
+    if request.method == "POST" and growth.too_often(f"writes:{user['id']}", config.WRITES_PER_DAY, 86400):
+        raise ApiError(429, "busy", "That is a lot for one day. Please come back tomorrow.")
     return user
 
 
-def _sign_in(email: str, name: str, avatar: str | None, return_to: str) -> RedirectResponse:
+def _new_user(user_id: str, name: str, email: str, avatar: str | None = None, **more) -> dict:
+    return db.put("user", user_id, user_id, {
+        "id": user_id, "name": name, "email": email, "avatar_url": avatar, "age_confirmed": False,
+        "terms_accepted_at": None, "onboarded": False, "guest": False, "source": "",
+        "profile": {"studying": None, "goal": None, "exam_date": None, "styles": [], "lesson_voice_id": None,
+                    "tutor_voice_id": None, "playback_speed": 1, "theme": "system"}, **more})
+
+
+def _sign_in(email: str, name: str, avatar: str | None, return_to: str, before: dict | None = None) -> RedirectResponse:
+    """`before` is who this browser was until now: a guest's courses move to the account."""
     user_id = "usr_" + _hash(email.lower())[:20]
+    guest = before if before and before.get("guest") else None
     if not db.get("user", user_id):
-        db.put("user", user_id, user_id, {
-            "id": user_id, "name": name, "email": email, "avatar_url": avatar, "age_confirmed": False,
-            "terms_accepted_at": None, "onboarded": False,
-            "profile": {"studying": None, "goal": None, "exam_date": None, "styles": [], "lesson_voice_id": None,
-                        "tutor_voice_id": None, "playback_speed": 1, "theme": "system"}})
+        kept = {k: guest[k] for k in ("age_confirmed", "terms_accepted_at", "onboarded", "source", "profile")} if guest else {}
+        _new_user(user_id, name, email, avatar, **kept)
+        growth.count("signup", kept.get("source"))
+    if guest:
+        db.move_user(guest["id"], user_id)
+    safe = return_to if return_to.startswith("/") and not return_to.startswith(("//", "/\\")) else "/app"
+    return _start_session(RedirectResponse(safe, status_code=303), user_id)
+
+
+def _start_session(response: Response, user_id: str) -> Response:
     token = secrets.token_urlsafe(32)
     db.put("session", _hash(token), user_id, {
         "user_id": user_id, "expires": (datetime.now(timezone.utc) + timedelta(days=SESSION_DAYS)).isoformat()})
-    safe = return_to if return_to.startswith("/") and not return_to.startswith(("//", "/\\")) else "/app"
-    response = RedirectResponse(safe, status_code=303)
     response.set_cookie(COOKIE, token, max_age=SESSION_DAYS * 86400, httponly=True, samesite="lax",
                         secure=config.PUBLIC_URL.startswith("https"), path="/")
     return response
@@ -166,8 +193,68 @@ async def google_start(request: Request, return_to: str = "/app"):
     local = request.client and request.client.host in ("127.0.0.1", "::1", "testclient")
     host = request.url.hostname in ("localhost", "127.0.0.1", "testserver")
     if config.DEV_LOGIN and local and host and not config.PUBLIC_URL:
-        return _sign_in("student@localhost", "Local Student", None, return_to)
+        return _sign_in("student@localhost", "Local Student", None, return_to, user_for(request.cookies))
     return RedirectResponse("/signin?error=1", status_code=303)
+
+
+@api.get("/auth/options")
+async def sign_in_options():
+    """Which ways in are open right now, so the page offers only what works."""
+    local = config.DEV_LOGIN and not config.PUBLIC_URL
+    return {"google": bool(config.GOOGLE_CLIENT_ID and config.GOOGLE_CLIENT_SECRET) or local,
+            "guest": growth.guests_today() < config.GUESTS_PER_DAY, "code": bool(config.TEST_ACCESS_CODE),
+            "guest_seconds": config.GUEST_SECONDS}
+
+
+def _visitor(request: Request) -> str:
+    """Their address, used only in memory to spot too many tries. Cloudflare sets the header; it is never stored."""
+    return request.headers.get("cf-connecting-ip") or (request.client.host if request.client else "")
+
+
+@api.post("/auth/guest")
+async def guest_sign_in(request: Request):
+    """Start learning straight away. The work is kept in this browser's session until they make an account."""
+    origin = request.headers.get("origin")
+    if origin and urlparse(origin).netloc != request.headers.get("host"):
+        raise ApiError(403, "bad_origin", "Request refused.")
+    user = user_for(request.cookies)
+    if user:
+        return user
+    body = await request.json()
+    if body.get("agreed") is not True:
+        raise ApiError(422, "agreement_required", "Confirm that you are 13 or older and accept the terms.")
+    if growth.guests_today() >= config.GUESTS_PER_DAY:
+        raise ApiError(429, "full_today", "All of today's free tries are taken. New ones open tomorrow.")
+    if growth.too_often(f"guest:{_visitor(request)}", config.GUESTS_PER_VISITOR, 86400):
+        raise ApiError(429, "full_today", "You have already tried Lysify a few times today. Please come back tomorrow.")
+    source = growth.clean_source(body.get("source"))
+    user = _new_user(db.new_id("gst"), "Guest", "", guest=True, source=source, age_confirmed=True,
+                     terms_accepted_at=ingest.now(), onboarded=True)
+    growth.count("guest", source)
+    growth.seen(user)
+    return _start_session(JSONResponse(user), user["id"])
+
+
+@api.post("/event", status_code=204)
+async def event(request: Request):
+    """An anonymous tally: how many visits, and from which site. No cookie, address or identity is kept."""
+    body = await request.json()
+    if body.get("name") in growth.PUBLIC_EVENTS and not growth.too_often(f"event:{_visitor(request)}", 60, 3600):
+        growth.count(body["name"], body.get("source"))
+    return Response(status_code=204)
+
+
+@api.post("/contact", status_code=204)
+async def contact(request: Request):
+    body = await request.json()
+    text = str(body.get("message") or "").strip()
+    if not text:
+        raise ApiError(422, "empty", "Write a message first.")
+    if growth.too_often(f"contact:{_visitor(request)}", 5, 86400) or growth.too_often("contact", 200, 86400):
+        raise ApiError(429, "busy", "Too many messages today. Please try again tomorrow.")
+    db.put("message", db.new_id("msg"), "", {"at": ingest.now(), "email": str(body.get("email") or "").strip()[:200],
+                                             "message": text[:4000]})
+    return Response(status_code=204)
 
 
 _wrong_codes: dict[str, list[float]] = {}      # by visitor address: when they got the code wrong
@@ -203,7 +290,7 @@ async def test_sign_in(request: Request, name: str = Form(""), code: str = Form(
     if not name or not hmac.compare_digest(code.strip().encode(), config.TEST_ACCESS_CODE.encode()):
         _wrong_codes[who] = [*recent, time.monotonic()]
         return _code_page(return_to, "That code isn't right.", 401)
-    return _sign_in(f"{name.lower()}@test.lysify", name, None, return_to)
+    return _sign_in(f"{name.lower()}@test.lysify", name, None, return_to, user_for(request.cookies))
 
 
 @api.get("/auth/google/callback")
@@ -223,11 +310,13 @@ async def google_callback(request: Request, code: str = "", state: str = ""):
     except Exception:  # noqa: BLE001
         log.warning("google sign-in failed", exc_info=True)
         return RedirectResponse("/signin?error=1", status_code=303)
-    return _sign_in(info["email"], info.get("name") or info["email"], info.get("picture"), return_to)
+    return _sign_in(info["email"], info.get("name") or info["email"], info.get("picture"), return_to,
+                    user_for(request.cookies))
 
 
 @api.get("/auth/me")
 async def me(user: dict = Depends(current_user)):
+    growth.seen(user)
     return user
 
 
@@ -256,11 +345,15 @@ async def update_profile(request: Request, user: dict = Depends(current_user)):
     return db.put("user", user["id"], user["id"], user)
 
 
+def _delete_everything(user_id: str) -> None:
+    for doc in db.find("document", user_id):
+        _remove_files(doc["id"], user_id)
+    db.delete_user(user_id)
+
+
 @api.delete("/account", status_code=204)
 async def delete_account(user: dict = Depends(current_user)):
-    for doc in db.find("document", user["id"]):
-        _remove_files(doc["id"], user["id"])
-    db.delete_user(user["id"])
+    _delete_everything(user["id"])
     response = Response(status_code=204)
     response.delete_cookie(COOKIE, path="/")
     return response
@@ -329,6 +422,11 @@ async def create_document(user: dict = Depends(current_user), file: UploadFile |
                           text: str = Form(""), title: str = Form(""), sample: str = Form(""),
                           password: str = Form(""), rights_confirmed: str = Form(""), brief: str = Form(""),
                           photos: list[UploadFile] = File(default=[]), from_plan: str = Form("")):
+    if user.get("guest") and len(db.find("document", user["id"])) >= config.GUEST_COURSES:
+        raise ApiError(429, "guest_limit", f"You can keep {config.GUEST_COURSES} courses without an account. "
+                                           "Delete one to add another.")
+    if growth.too_often(f"courses:{user['id']}", config.COURSES_PER_DAY, 86400):
+        raise ApiError(429, "busy", "That is a lot of courses for one day. Please add more tomorrow.")
     auto_title = False
     if sample == "true":
         data, kind, title = SAMPLE.encode(), "text", "Why cells need ATP (sample)"
@@ -375,6 +473,7 @@ async def create_document(user: dict = Depends(current_user), file: UploadFile |
     db.put("document", doc_id, user["id"], doc)
     _store_path(doc_id).write_bytes(data)
     log_activity(user["id"], "upload", doc["title"], "Added to your library", doc_id)
+    growth.count("course", user.get("source"))
     background(ingest.process(user["id"], doc_id, data, kind, password))
     return _public_doc(doc)
 
@@ -513,6 +612,13 @@ def _minutes(asked: float | None, limits: dict) -> float:
     return max(limits["min"], min(limits["max"], float(asked))) if asked else float(limits["default"])
 
 
+def _spend_video(user: dict, minutes: float) -> None:
+    if not growth.spend_video(user, minutes):
+        allowed = config.GUEST_VIDEO_MINUTES if user.get("guest") else config.VIDEO_MINUTES
+        raise ApiError(429, "video_limit", f"You can make {allowed} minutes of video a day. Choose a shorter one, or come back tomorrow.")
+    growth.count("video", user.get("source"))
+
+
 @api.get("/documents/{doc_id}/video-plan")
 async def video_plan(doc_id: str, minutes: float | None = None, user: dict = Depends(current_user)):
     """What the length slider offers for this course, and (for the full video) how the chosen total would be split
@@ -551,6 +657,7 @@ async def start_recap(doc_id: str, force: bool = False, part: int | None = None,
         if part is None:
             chapters = _chapters(doc, row, user)
             target = _minutes(minutes, _bounds(chapters)["recap"]) * 60
+            _spend_video(user, target / 60)
             topics = [le["title"] for c in chapters for le in c["lessons"]]
             background(recap.make(user["id"], key, row["pages"], doc.get("brief") or "", voice,
                                   target_s=target, topics=topics))
@@ -559,6 +666,7 @@ async def start_recap(doc_id: str, force: bool = False, part: int | None = None,
             unit = next((u for u in made["units"] if u["part"] == part), None)
             if not unit:
                 raise not_found()
+            _spend_video(user, unit["seconds"] / 60)
             unit = {**unit, "pages": row["pages"][unit["pages"][0] - 1:unit["pages"][1]]}
             background(recap.make_lecture(user["id"], doc_id, [unit], doc.get("brief") or "", voice, force=True))
         item = {"status": "planning", "title": "", "scenes": [], "total": 0}
@@ -588,6 +696,7 @@ async def start_lecture(doc_id: str, force: bool = False, minutes: float | None 
     if doc["status"]["stage"] == "ready" and row and row["pages"] and doc_id not in recap.lecturing:
         chapters = _chapters(doc, row, user)
         total = _minutes(minutes, _bounds(chapters)["full"])
+        _spend_video(user, total)
         units = recap.plan_units(chapters, total * 60)
         db.put("lecture", doc_id, user["id"], {"minutes": total, "units": units}, parent=doc_id)
         for u in units:                                      # a new plan starts again; the old videos no longer match it
@@ -606,6 +715,54 @@ async def recap_audio(doc_id: str, index: int, part: int | None = None, user: di
     if not path.exists():
         raise not_found()
     return FileResponse(path, media_type="audio/wav", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@api.post("/documents/{doc_id}/share")
+async def share_video(doc_id: str, part: int | None = None, user: dict = Depends(current_user)):
+    """A public link to one finished video. Only the video is shared, never the document or the course."""
+    _document(doc_id, user)
+    video = db.get("recap", recap.part_key(doc_id, part), user["id"])
+    if not video or video["status"] != "ready":
+        raise ApiError(409, "not_ready", "Make the video first.")
+    growth.count("share", user.get("source"))
+    return {"path": f"/watch/{growth.share(user['id'], doc_id, part)['id']}"}
+
+
+@api.delete("/documents/{doc_id}/share", status_code=204)
+async def stop_sharing(doc_id: str, part: int | None = None, user: dict = Depends(current_user)):
+    _document(doc_id, user)
+    for item in db.find("share", user["id"], parent=doc_id):
+        if item["part"] == part:
+            db.delete("share", item["id"])
+    return Response(status_code=204)
+
+
+@api.get("/shared")
+async def example_videos():
+    return {"items": growth.listing()}
+
+
+@api.get("/shared/{name}")
+async def shared_video(name: str):
+    item = growth.find_share(name)
+    video = item and growth.shared_video(item)
+    if not video:
+        raise not_found()
+    return video
+
+
+@api.get("/shared/{name}/{kind}/{index}")
+async def shared_media(name: str, kind: str, index: int):
+    item = growth.find_share(name)
+    if not item or kind not in ("audio", "image"):
+        raise not_found()
+    key = recap.part_key(item["doc_id"], item["part"])
+    path = recap.audio_path(key, index) if kind == "audio" else recap.image_path(key, index)
+    if not path.exists():
+        raise not_found()
+    mime = "audio/wav" if kind == "audio" else "image/png" if path.read_bytes()[1:4] == b"PNG" else "image/jpeg"
+    return FileResponse(path, media_type=mime, headers={"Cache-Control": f"{'public' if item['slug'] else 'private'}, max-age=3600",
+                                                         "X-Content-Type-Options": "nosniff"})
 
 
 @api.get("/documents/{doc_id}/recap/image/{index}")
@@ -1043,6 +1200,7 @@ async def class_socket(ws: WebSocket, document_id: str = "", lesson_id: str = ""
     doc.update(current_lesson_id=item["id"], current_lesson_title=item["title"], last_opened_at=ingest.now())
     db.put("document", doc["id"], user["id"], doc)
     voice = voices.live(user["profile"]["lesson_voice_id"])["engine_voice"]
+    growth.count("class", user.get("source"))
     room = Classroom(ws, user["id"], doc, item, voice, on_activity=log_activity)
     room.speed = float(user["profile"].get("playback_speed") or 1)   # the student's usual speed; changeable in class
     await room.run()
@@ -1052,6 +1210,16 @@ app.include_router(api)
 
 
 _TYPES = {".wasm": "application/wasm", ".mjs": "text/javascript", ".onnx": "application/octet-stream"}
+
+
+@app.get("/robots.txt")
+async def robots():
+    return PlainTextResponse(growth.robots())
+
+
+@app.get("/sitemap.xml")
+async def sitemap():
+    return Response(growth.sitemap(), media_type="application/xml")
 
 
 @app.get("/{path:path}")
@@ -1067,4 +1235,5 @@ async def spa(path: str):
         return FileResponse(target, media_type=_TYPES.get(target.suffix))
     if not (dist / "index.html").exists():
         return error(503, "not_built", "Build the frontend first: npm run build")
-    return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
+    page, status = growth.render((dist / "index.html").read_text(encoding="utf-8"), path)
+    return HTMLResponse(page, status_code=status, headers={"Cache-Control": "no-cache"})

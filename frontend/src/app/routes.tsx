@@ -21,6 +21,7 @@ export const router = createRouter([
       page('/privacy', () => import('@/features/marketing/Privacy')),
       page('/terms', () => import('@/features/marketing/Terms')),
       page('/contact', () => import('@/features/marketing/Contact')),
+      page('/watch/:name', () => import('@/features/marketing/Watch')),
       page('/signin', () => import('@/features/auth/SignIn')),
       {
         Component: RequireAuth,

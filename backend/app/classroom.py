@@ -627,7 +627,7 @@ class Classroom(Session):
                f"I've shared some material called \"{name}\" (it's in the material now). Tell me in two or three "
                "sentences what it covers and how it connects to what we're learning, then ask if I want you to "
                "teach it now.")
-        log.info("student added material %r (%d words)%s", name, words_count, " with a question" if question else "")
+        log.info("student added material (%d words)%s", words_count, " with a question" if question else "")
         await self.run_lesson(self.material_then_resume(ask, shown))
 
     async def material_then_resume(self, ask: str, shown: str):
@@ -829,8 +829,8 @@ class Classroom(Session):
                 if not short:
                     await self.send({"type": "error", "message": "I couldn't hear that. Please try again."})
                 return
-            log.info("class heard (mode=%s, short=%s, confidence %.2f, %d bytes): %r",
-                     self.mode, short, confidence, len(audio), text)
+            log.info("class heard (mode=%s, short=%s, confidence %.2f, %d bytes): %d characters",
+                     self.mode, short, confidence, len(audio), len(text))
             if part is not None and part.get("joined"):     # they went on talking: heard again as one sentence
                 return
             barged, self.barged = self.barged, False
@@ -861,9 +861,9 @@ class Classroom(Session):
             unknown_voice_answer = self.mode == "your_turn" and not self.awaiting and not self.profile
             if (barged and self.holding or short or unknown_voice_answer) and not hold and not await self.for_tutor(text):
                 if barged and self.holding:
-                    await self.release(f"not said to the tutor: {text[:60]!r}")
+                    await self.release("not said to the tutor")
                 else:
-                    log.info("not said to the tutor: %r", text[:60])
+                    log.info("not said to the tutor: %d characters", len(text))
                 return
             await self.send({"type": "heard", "text": text[-90:], "woke": question is not None})
             # The student, clearly: learn their voice from it (the browser keeps the profile).
@@ -948,7 +948,7 @@ class Classroom(Session):
         done, cut = await asyncio.gather(finished(text, question[-200:]), hanging, return_exceptions=True)
         done = done is not False and cut is not True
         if not done:
-            log.info("sounds unfinished, waiting: %r", text)
+            log.info("sounds unfinished, waiting")
         return done
 
     def warm_up(self):

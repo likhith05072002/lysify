@@ -10,6 +10,7 @@ import { VoiceView } from '@/features/voice/VoiceView'
 import { LengthDialog } from './LengthDialog'
 import { createMusic } from './music'
 import { SAMPLE_SCENES } from './samples'
+import { ShareVideo } from './ShareVideo'
 import { FPS, RecapVideo, sceneStarts, totalFrames } from './Video'
 
 const NAMES: Record<string, string> = {
@@ -277,7 +278,7 @@ function Ready({ data, documentId, part, redo, onEnded, autoStart = false }: { d
         <Player
           ref={player}
           component={RecapVideo}
-          inputProps={{ scenes, documentId, part }}
+          inputProps={{ scenes, media: sample ? null : `/api/documents/${encodeURIComponent(documentId)}/recap`, query: part === undefined ? '' : `?part=${part}`, part }}
           durationInFrames={totalFrames(scenes)}
           compositionWidth={1280}
           compositionHeight={720}
@@ -305,6 +306,7 @@ function Ready({ data, documentId, part, redo, onEnded, autoStart = false }: { d
         {!sample && asking === null && (
           <Button variant="primary" onClick={ask}><Mic aria-hidden className="size-4" /> Have a doubt? Ask the tutor</Button>
         )}
+        {!sample && <ShareVideo documentId={documentId} part={part} title={data.title} />}
         <button type="button" aria-pressed={music.on} onClick={() => { synth.current.prime(); setMusic({ ...music, on: !music.on }) }}
           className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium hover:bg-hover">
           {music.on ? <MusicIcon aria-hidden className="size-4 text-accent" /> : <VolumeX aria-hidden className="size-4 text-text-3" />}

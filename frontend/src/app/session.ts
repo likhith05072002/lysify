@@ -6,6 +6,8 @@ export const queryClient = new QueryClient({
 })
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api.me(), retry: false, staleTime: 60_000 })
+export const useSignInOptions = () => useQuery({ queryKey: ['signin-options'], queryFn: () => api.signInOptions(), staleTime: 60_000 })
+export const useExamples = () => useQuery({ queryKey: ['examples'], queryFn: () => api.exampleVideos(), staleTime: 300_000 })
 export const useDocuments = () => useQuery({ queryKey: ['documents'], queryFn: () => api.documents(), refetchInterval: (q) => (q.state.data?.items.some((d) => d.status.stage !== 'ready' && d.status.stage !== 'failed') ? 1500 : false) })
 export const useProgress = () => useQuery({ queryKey: ['progress'], queryFn: () => api.progress() })
 export const useVoices = () => useQuery({ queryKey: ['voices'], queryFn: () => api.voices(), staleTime: 300_000 })

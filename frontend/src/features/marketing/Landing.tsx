@@ -1,11 +1,13 @@
 import { Camera, Check, ClipboardPaste, Coffee, FileUp, Hand, Headphones, MessageSquare, Mic, Pause, Target, Text, Volume2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { hours, money } from '@/components/format'
 import { useTitle } from '@/components/hooks'
 import { ButtonLink, cx, ErrorState, Skeleton } from '@/components/ui'
 import { usePlans } from '@/app/session'
 import { SiteFrame } from './Chrome'
+
+const Examples = lazy(() => import('./Examples'))       // brings the video player with it, so it waits its turn
 
 const FEATURES = [
   { icon: Hand, title: 'Interrupt by just talking', text: 'No button, no wake word. Start speaking and it stops mid-sentence, answers you, then picks up where it was.' },
@@ -77,11 +79,11 @@ function Pricing() {
   if (!plans.data) return <Skeleton className="h-64" />
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      {plans.data.items.map((p, i) => (
-        <div key={p.id} className={cx('rounded-2xl border p-6 md:p-8', i ? 'border-accent bg-surface ring-1 ring-accent' : 'border-line bg-surface')}>
+      {plans.data.items.map((p) => (
+        <div key={p.id} className={cx('rounded-2xl border p-6 md:p-8', (p.price_cents > 0) === plans.data.payments_enabled ? 'border-accent bg-surface ring-1 ring-accent' : 'border-line bg-surface')}>
           <div className="flex items-baseline justify-between">
             <h3 className="text-lg font-semibold">{p.name}</h3>
-            {!!i && <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent-text">Most students</span>}
+            {!!p.price_cents && !plans.data.payments_enabled && <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent-text">Coming soon</span>}
           </div>
           <p className="mt-4"><span className="text-4xl font-semibold tracking-tight tabular-nums">{money(p.price_cents)}</span>{p.price_cents ? <span className="text-text-3"> / month</span> : null}</p>
           <ul className="mt-6 space-y-3 text-[15px]">
@@ -89,7 +91,7 @@ function Pricing() {
             <li className="flex gap-3"><Check aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />Every feature: voice, read-along, photos, quizzes</li>
             {p.extra && <li className="flex gap-3"><Check aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />{hours(p.extra.seconds)} more for {money(p.extra.price_cents)}</li>}
           </ul>
-          <ButtonLink variant={i ? 'primary' : 'secondary'} size="lg" className="mt-8 w-full" to="/signin">{p.price_cents ? 'Get started' : 'Start free'}</ButtonLink>
+          {(!p.price_cents || plans.data.payments_enabled) && <ButtonLink variant="primary" size="lg" className="mt-8 w-full" to="/signin">{p.price_cents ? 'Get started' : 'Start free'}</ButtonLink>}
         </div>
       ))}
     </div>
@@ -97,7 +99,7 @@ function Pricing() {
 }
 
 export default function Landing() {
-  useTitle('Your own material, taught to you')
+  useTitle('An AI tutor you can interrupt')
   const { hash } = useLocation()
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -108,19 +110,19 @@ export default function Landing() {
       <section className="mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-12 md:grid-cols-[1fr_1.05fr] md:pb-24 md:pt-20">
         <div>
           <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-text-2">
-            <span className="size-1.5 rounded-full bg-success" /> A tutor you can talk to
+            <span className="size-1.5 rounded-full bg-success" /> An AI tutor you can interrupt
           </p>
           <h1 className="mt-5 text-[40px] font-semibold leading-[1.05] tracking-tight md:text-[56px]">
             Your own material, <span className="text-accent">taught to you</span> out loud.
           </h1>
           <p className="mt-5 max-w-lg text-lg leading-relaxed text-text-2">
-            Upload a book, paste a course page or take a photo. Lysify explains it like a private tutor, stops the moment you speak, and checks you really got it.
+            Upload a book, paste your notes or just list the topics. Lysify explains it like a private tutor, stops the moment you speak, and checks you really got it.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink variant="primary" size="lg" to="/signin">Start learning free</ButtonLink>
             <ButtonLink variant="ghost" size="lg" to="/#how">How it works</ButtonLink>
           </div>
-          <p className="mt-4 text-sm text-text-3">1 hour free every month. No card needed.</p>
+          <p className="mt-4 text-sm text-text-3">Free to try in your browser. No account, no card.</p>
         </div>
         <ClassPreview />
       </section>
@@ -168,8 +170,10 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="use-cases" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-16 md:py-24">
-        <h2 className="text-3xl font-semibold tracking-tight">What people use it for</h2>
+      <Suspense fallback={null}><Examples /></Suspense>
+
+      <section id="use-cases" className="scroll-mt-4 border-t border-line"><div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
+        <h2 className="text-3xl font-semibold tracking-tight">What you can use it for</h2>
         <ul className="mt-8 grid gap-4 md:grid-cols-2">
           {USES.map(([who, ask]) => (
             <li key={who} className="rounded-2xl border border-line bg-surface p-5">
@@ -183,7 +187,7 @@ export default function Landing() {
           <span className="flex items-center gap-2"><ClipboardPaste aria-hidden className="size-4 text-accent" /> Pasted web pages</span>
           <span className="flex items-center gap-2"><Camera aria-hidden className="size-4 text-accent" /> Photos of pages and boards</span>
         </div>
-      </section>
+      </div></section>
 
       <section id="pricing" className="scroll-mt-4 border-t border-line bg-surface">
         <div className="mx-auto max-w-4xl px-5 py-16 md:py-24">

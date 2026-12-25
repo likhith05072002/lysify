@@ -76,6 +76,15 @@ def delete_parent(user_id: str, parent: str) -> None:
         _db().commit()
 
 
+def move_user(old: str, new: str) -> None:
+    """A guest signed in: everything they made now belongs to their account."""
+    with _lock:
+        _db().execute("UPDATE items SET user_id=?, data=replace(data, ?, ?) WHERE user_id=?"
+                      " AND kind NOT IN ('user', 'session', 'usage', 'wake')", (new, old, new, old))
+        _db().commit()
+    delete_user(old)
+
+
 def delete_user(user_id: str) -> None:
     with _lock:
         _db().execute("DELETE FROM items WHERE user_id=?", (user_id,))

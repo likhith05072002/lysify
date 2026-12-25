@@ -4,7 +4,8 @@ import { api } from '@/api'
 import { errorText } from '@/components/format'
 import { useTitle } from '@/components/hooks'
 import { Button, Loading, Logo } from '@/components/ui'
-import { queryClient, useMe } from '@/app/session'
+import { queryClient, useMe, useSignInOptions } from '@/app/session'
+import { GuestStart } from './GuestStart'
 
 const GoogleMark = () => (
   <svg aria-hidden viewBox="0 0 24 24" className="size-5">
@@ -19,7 +20,8 @@ const GoogleMark = () => (
 const safeNext = (next: string | null) => (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/app')
 
 export default function SignIn() {
-  useTitle('Sign in')
+  useTitle('Start learning')
+  const options = useSignInOptions()
   const [search] = useSearchParams()
   const me = useMe()
   const [busy, setBusy] = useState(false)
@@ -33,7 +35,9 @@ export default function SignIn() {
     return () => window.removeEventListener('pageshow', restore)
   }, [])
 
-  if (me.isPending && !search.get('expired')) return <Loading />
+  if (options.isPending || (me.isPending && !search.get('expired'))) return <Loading />
+  const google = options.data?.google ?? true              // if we could not ask, offer the usual way in
+  const guest = !!options.data?.guest && !search.get('expired')
   if (me.data && !search.get('expired')) return <Navigate to={next} replace />
 
   return (
@@ -51,28 +55,31 @@ export default function SignIn() {
             <li>Practise explaining it back, and get corrected</li>
           </ul>
         </div>
-        <p className="relative text-sm opacity-70">1 hour free every month</p>
+        <p className="relative text-sm opacity-70">Books, notes, slides, photos or just a topic</p>
       </aside>
       <div className="flex flex-col px-6 py-5">
         <div className="md:hidden"><Logo /></div>
         <main id="main" className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
           {search.get('expired') && <p role="status" className="mb-6 rounded-lg bg-warning-soft p-3 text-sm text-warning">Your session expired. Sign in again to pick up where you left off.</p>}
           <h1 className="text-[28px] font-semibold tracking-tight">Welcome to Lysify</h1>
-          <p className="mt-2 text-text-2">Sign in, or create your free account with the same button.</p>
-          <Button
+          <p className="mt-2 text-text-2">{guest ? 'Try it right now. You can make an account later and keep your work.' : google ? 'Sign in, or create your free account with the same button.' : 'All of today’s free tries are taken. New ones open tomorrow.'}</p>
+          {guest && <div className="mt-8"><GuestStart minutes={Math.round((options.data?.guest_seconds ?? 0) / 60)} /></div>}
+          {guest && google && <p className="mt-8 flex items-center gap-3 text-sm text-text-3 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">or, for an hour every month</p>}
+          {google && <Button
             size="lg"
             busy={busy}
-            className="mt-8 w-full"
+            className={guest ? 'mt-5 w-full' : 'mt-8 w-full'}
             onClick={() => { setBusy(true); setError(null); void api.signIn(next).then(() => (api.isMock ? queryClient.resetQueries({ queryKey: ['me'] }) : undefined)).catch((e) => { setError(errorText(e)); setBusy(false) }) }}
           >
             {!busy && <GoogleMark />}
             {busy ? 'Opening Google…' : 'Continue with Google'}
-          </Button>
+          </Button>}
           {error && <p role="alert" className="mt-3 text-sm text-error">{error}</p>}
           {api.isMock && <p className="mt-3 text-sm text-text-3">Demo mode: no Google account is contacted. You’ll be signed in as a sample student.</p>}
-          <p className="mt-8 text-sm text-text-3">
+          {google && !guest && <p className="mt-8 text-sm text-text-3">
             By continuing you agree to our <Link className="underline underline-offset-2" to="/terms">Terms</Link> and <Link className="underline underline-offset-2" to="/privacy">Privacy Policy</Link>.
-          </p>
+          </p>}
+          {!google && options.data?.code && <button type="button" className="mt-8 self-center text-sm text-text-3 underline underline-offset-2" onClick={() => void api.signIn(next)}>I have an access code</button>}
         </main>
       </div>
     </div>

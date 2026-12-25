@@ -5,6 +5,12 @@ import type * as T from './types'
 export interface Api {
   readonly isMock: boolean
   signIn(returnTo: string): Promise<void>
+  signInOptions(): Promise<T.SignInOptions>
+  /** Start without an account. The caller has confirmed the age and the terms. */
+  startAsGuest(source: string): Promise<T.User>
+  /** One anonymous count; never who. */
+  tally(name: string, source: string): Promise<void>
+  contact(message: string, email: string): Promise<void>
   me(): Promise<T.User>
   logout(): Promise<void>
   updateProfile(patch: T.ProfilePatch): Promise<T.User>
@@ -30,6 +36,11 @@ export interface Api {
   lecture(documentId: T.ID): Promise<T.Lecture>
   /** Starts making every chapter's video in the background. */
   startLecture(documentId: T.ID, force?: boolean, minutes?: number): Promise<T.Lecture>
+  shareVideo(documentId: T.ID, part?: number): Promise<{ path: string }>
+  stopSharing(documentId: T.ID, part?: number): Promise<void>
+  /** Public: our own example videos, and one shared video by its link. */
+  exampleVideos(): Promise<{ items: T.ExampleVideo[] }>
+  sharedVideo(name: string): Promise<T.SharedVideo>
   saveLessonProgress(id: T.ID, progress: T.LessonProgress): Promise<void>
 
   tutorMessage(request: T.TutorRequest, onEvent: (event: T.TutorEvent) => void, signal: AbortSignal): Promise<void>

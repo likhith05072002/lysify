@@ -524,7 +524,7 @@ function Custom({ data, extra }: { data: D; extra?: boolean }) {
 
 /* ─── image: a real picture found online, slowly zoomed, with what to notice beside it ─── */
 function Picture({ data, extra }: { data: D; extra?: boolean }) {
-  const { documentId, index, part } = useContext(SceneContext)
+  const { image } = useContext(SceneContext)
   const frame = useCurrentFrame()
   const { durationInFrames } = useVideoConfig()
   const p = useIntro(4)
@@ -535,8 +535,8 @@ function Picture({ data, extra }: { data: D; extra?: boolean }) {
       <div style={{ flex: 1, minHeight: 0, display: 'flex', gap: 34 }}>
         <div style={{ ...rise(p), flex: '1 1 58%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ flex: 1, minHeight: 0, background: C.white, border: `2px solid ${C.line}`, borderRadius: 22, overflow: 'hidden', display: 'flex' }}>
-            {documentId && documentId !== 'sample' && (
-              <img src={`/api/documents/${encodeURIComponent(documentId)}/recap/image/${index}${part === undefined ? '' : `?part=${part}`}`} alt={data.title || data.query}
+            {image && (
+              <img src={image} alt={data.title || data.query}
                 style={{ width: '100%', height: '100%', objectFit: 'contain', transform: `scale(${zoom})`, transformOrigin: '50% 50%' }} />
             )}
           </div>

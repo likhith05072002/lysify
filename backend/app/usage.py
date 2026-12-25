@@ -9,16 +9,20 @@ def _row(user_id: str) -> tuple[str, dict]:
     return key, db.get("usage", key) or {"used_seconds": 0.0, "charged": []}
 
 
+def limit(user_id: str) -> int:
+    return config.GUEST_SECONDS if (db.get("user", user_id) or {}).get("guest") else config.FREE_SECONDS
+
+
 def summary(user_id: str) -> dict:
     _, row = _row(user_id)
     today = datetime.now(timezone.utc)
     reset = datetime(today.year + today.month // 12, today.month % 12 + 1, 1, tzinfo=timezone.utc)
-    return {"plan_id": "free", "used_seconds": int(row["used_seconds"]), "limit_seconds": config.FREE_SECONDS,
+    return {"plan_id": "free", "used_seconds": int(row["used_seconds"]), "limit_seconds": limit(user_id),
             "extra_seconds": 0, "resets_at": reset.isoformat()}
 
 
 def remaining(user_id: str) -> float:
-    return max(0.0, config.FREE_SECONDS - _row(user_id)[1]["used_seconds"])
+    return max(0.0, limit(user_id) - _row(user_id)[1]["used_seconds"])
 
 
 def add(user_id: str, seconds: float, once: str = "") -> None:
