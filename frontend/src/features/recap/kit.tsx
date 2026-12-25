@@ -1,4 +1,4 @@
-import { createContext, useContext, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { spring, useCurrentFrame, useVideoConfig } from 'remotion'
 
 /* What every animated block shares: the colours, the timing helpers and the frame a block sits in.
@@ -79,6 +79,23 @@ export const SceneContext = createContext<{ image: string | null; index: number;
 
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return '' } }
 
+const ROOM = 6      // rounding, not an overflow
+
+/** Shrinks a picture that is too tall, until it ends above the caption. Checked on every frame, as fonts can arrive late. */
+function Fit({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (el && scale > 0.6 && el.scrollHeight > el.clientHeight + ROOM) setScale(scale - 0.05)
+  })
+  return (
+    <div style={{ flex: 1, minHeight: 0 }}>
+      <div ref={box} style={{ width: `${100 / scale}%`, height: `${100 / scale}%`, display: 'flex', flexDirection: 'column', transform: scale === 1 ? undefined : `scale(${scale})`, transformOrigin: '0 0' }}>{children}</div>
+    </div>
+  )
+}
+
 /** The frame every block sits in: a heading, and a badge on scenes that go beyond the student's own material. */
 export function Stage({ title, extra, children, center }: { title?: string; extra?: boolean; children: ReactNode; center?: boolean }) {
   const p = useIntro()
@@ -102,7 +119,7 @@ export function Stage({ title, extra, children, center }: { title?: string; extr
         </div>
       )}
       <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', transform: `scale(${push})`, transformOrigin: index % 2 ? '28% 30%' : '72% 30%' }}>
-        {center ? <div style={{ display: 'flex', flexDirection: 'column', marginBlock: 'auto' }}>{children}</div> : children}
+        <Fit>{center ? <div style={{ display: 'flex', flexDirection: 'column', marginBlock: 'auto' }}>{children}</div> : children}</Fit>
       </div>
     </div>
   )

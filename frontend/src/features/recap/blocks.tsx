@@ -15,7 +15,7 @@ function Title({ data }: { data: D }) {
   const { part } = useContext(SceneContext)
   const a = useIntro(4), b = useIntro(16), c = useIntro(10)
   return (
-    <div style={{ position: 'absolute', inset: 0, background: C.accent, fontFamily: SANS, color: C.white, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: `0 110px ${CAPTION_SPACE - 90}px`, overflow: 'hidden' }}>
+    <div style={{ position: 'absolute', inset: 0, background: C.accent, fontFamily: SANS, color: C.white, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: `0 110px ${CAPTION_SPACE - 30}px`, overflow: 'hidden' }}>
       <div style={{ position: 'absolute', right: -140, top: -140, width: 520, height: 520, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', transform: `scale(${0.6 + 0.4 * a})` }} />
       <div style={{ position: 'absolute', right: 120, bottom: -190, width: 380, height: 380, borderRadius: '50%', background: 'rgba(255,255,255,0.07)', transform: `scale(${0.6 + 0.4 * b})` }} />
       <p style={{ ...rise(a), fontSize: 28, letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 600, opacity: a * 0.8, margin: 0 }}>{part === undefined ? 'Recap' : 'Lesson'}</p>

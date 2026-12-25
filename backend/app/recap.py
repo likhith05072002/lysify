@@ -43,7 +43,7 @@ CATALOGUE: dict[str, dict] = {
     "timeline": {"use": "events or stages along time (history, phases, development)",
                  "fields": '{"title": "", "events": [{"when": "year or stage", "label": "under 10 words"}]}  (3 to 6)'},
     "compare": {"use": "two things side by side, to show how they differ",
-                "fields": '{"title": "", "left": {"name": "", "points": ["short"]}, "right": {"name": "", "points": ["short"]}}  (2 to 4 points each)'},
+                "fields": '{"title": "", "left": {"name": "1-4 words", "points": ["under 14 words"]}, "right": {"name": "1-4 words", "points": ["under 14 words"]}}  (2 to 4 points each)'},
     "equation": {"use": "a real formula, or a calculation worked line by line (maths, physics, chemistry, finance). Not for ideas that are only words",
                  "fields": '{"title": "", "steps": [{"latex": "short, simple LaTeX with no $ signs and under 60 characters", "note": "what this line does"}]}  (2 to 5 lines)'},
     "chart": {"use": "numbers that are best seen as bars or a trend line",
@@ -55,7 +55,7 @@ CATALOGUE: dict[str, dict] = {
     "beforeafter": {"use": "a change: how things were, and how they are after",
                     "fields": '{"title": "", "before": {"label": "", "text": ""}, "after": {"label": "", "text": ""}}'},
     "analogy": {"use": "explaining something hard by matching it to something familiar, part by part",
-                "fields": '{"title": "", "left_name": "the familiar thing", "right_name": "the new idea", "pairs": [{"a": "part of the familiar thing", "b": "its match in the new idea"}]}  (2 to 4 pairs)'},
+                "fields": '{"title": "", "left_name": "the familiar thing", "right_name": "the new idea", "pairs": [{"a": "part of the familiar thing, 1-6 words", "b": "its match in the new idea, 1-6 words"}]}  (2 to 4 pairs)'},
     "stat": {"use": "one striking number that is worth remembering",
              "fields": '{"value": number, "prefix": "", "suffix": "", "caption": "what the number means"}'},
     "recall": {"use": "a question for the student to answer in their head before the answer appears (use 2 or 3 per recap, spread out)",
@@ -351,7 +351,7 @@ def clean(block: str, raw: dict) -> dict | None:
         return {"title": _s(d.get("title"), 80), "before": sides[0], "after": sides[1]} \
             if all(s["label"] for s in sides) else None
     if block == "analogy":
-        pairs = [{"a": _s(i.get("a"), 40), "b": _s(i.get("b"), 40)} for i in _list(d.get("pairs"), 4)
+        pairs = [{"a": _s(i.get("a"), 64), "b": _s(i.get("b"), 64)} for i in _list(d.get("pairs"), 4)
                  if isinstance(i, dict) and i.get("a") and i.get("b")]
         return {"title": _s(d.get("title"), 80), "left_name": _s(d.get("left_name"), 40),
                 "right_name": _s(d.get("right_name"), 40), "pairs": pairs} if len(pairs) >= 2 else None

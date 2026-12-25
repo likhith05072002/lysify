@@ -45,7 +45,7 @@ export function Caption({ scene, lead }: { scene: RecapScene; lead: number }) {
     t > (scene.data as { think_from: number }).think_from && t < (scene.data as { think_to: number }).think_to
   return (
     <div style={{ position: 'absolute', left: 76, right: 76, bottom: 30, minHeight: 112, background: C.white, border: `2px solid ${C.line}`, borderRadius: 22, padding: '16px 28px', fontFamily: SANS, display: 'flex', alignItems: 'center', boxShadow: '0 8px 24px rgba(28,27,25,0.08)' }}>
-      <p style={{ margin: 0, fontSize: 29, lineHeight: 1.36, fontWeight: 500, color: C.ink3 }}>
+      <p style={{ margin: 0, fontSize: seg.text.length > 165 ? 24 : 29, lineHeight: 1.36, fontWeight: 500, color: C.ink3 }}>
         {thinking ? <span style={{ color: C.accent, fontWeight: 600 }}>Take a few seconds to think…</span>
           : words.map((w, i) => <span key={i} style={{ color: C.ink, opacity: i < spoken ? 1 : 0.38 }}>{w}{' '}</span>)}
       </p>

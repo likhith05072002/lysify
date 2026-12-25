@@ -24,7 +24,7 @@ function Poster({ title }: { title: string }) {
 export function SharedPlayer({ name, video }: { name: string; video: SharedVideo }) {
   return (
     <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-float">
-      <Player component={RecapVideo} inputProps={{ scenes: video.scenes, media: `/api/shared/${encodeURIComponent(name)}` }}
+      <Player component={RecapVideo} inputProps={{ scenes: video.scenes, media: `/api/shared/${encodeURIComponent(name)}`, part: 0 }}
         durationInFrames={totalFrames(video.scenes)} compositionWidth={1280} compositionHeight={720} fps={FPS}
         showPosterWhenUnplayed renderPoster={() => <Poster title={video.title} />}
         controls clickToPlay doubleClickToFullscreen spaceKeyToPlayOrPause acknowledgeRemotionLicense style={{ width: '100%', aspectRatio: '16 / 9' }} />
