@@ -1,4 +1,6 @@
 """Guests, their limits, shared videos, counts and the pages search engines read."""
+from urllib.robotparser import RobotFileParser
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -151,6 +153,23 @@ def test_pages_for_search_engines_and_previews():
     with TestClient(app) as c:
         assert c.get("/robots.txt").text.startswith("User-agent") and "<urlset" in c.get("/sitemap.xml").text
         assert c.get("/api/shared").json()["items"][0]["slug"] == "cells-atp"
+
+
+def test_search_engines_may_load_what_a_lesson_page_loads():
+    """A lesson page is drawn from /api/shared. If robots.txt shuts that, they index an error message instead."""
+    rules = RobotFileParser()
+    rules.parse(growth.robots().splitlines())
+    for path in ("/", "/watch/cells-atp", "/api/shared", "/api/shared/cells-atp", "/api/shared/cells-atp/image/1"):
+        assert rules.can_fetch("Googlebot", growth.SITE + path), path
+    for path in ("/api/documents", "/api/auth/me", "/app/library"):
+        assert not rules.can_fetch("Googlebot", growth.SITE + path), path
+    for n in (1, 2):
+        ready_video(growth.HOUSE, f"doc_{n}", f"Lesson {n}")
+        growth._feature(growth.share(growth.HOUSE, f"doc_{n}", None), f"lesson-{n}", "About it.")
+    page = growth.render(PAGE, "watch/lesson-1")[0]
+    assert 'href="/watch/lesson-2"' in page and 'href="/watch/lesson-1"' not in page
+    with TestClient(app) as c:
+        assert c.get("/api/shared/lesson-1").headers["x-robots-tag"] == "noindex"
 
 
 def test_counts_are_totals_and_browsers_cannot_invent_steps():

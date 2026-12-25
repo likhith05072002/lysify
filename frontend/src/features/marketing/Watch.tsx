@@ -39,7 +39,9 @@ export default function Watch() {
   const { name = '' } = useParams()
   const video = useShared(name)
   const examples = useExamples()
-  const others = (examples.data?.items ?? []).filter((v) => v.slug !== name).slice(0, 4)
+  const items = examples.data?.items ?? []
+  const at = items.findIndex((v) => v.slug === name)
+  const others = [...items.slice(at + 1), ...items.slice(0, Math.max(at, 0))].slice(0, 4)     // the next ones, round in a loop
   useTitle(video.data?.title ?? 'Video')
   useEffect(() => { if (video.data) tally('share_view') }, [video.data])
   const missing = video.error instanceof ApiError && video.error.status === 404

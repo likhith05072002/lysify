@@ -738,16 +738,18 @@ async def stop_sharing(doc_id: str, part: int | None = None, user: dict = Depend
 
 
 @api.get("/shared")
-async def example_videos():
+async def example_videos(response: Response):
+    response.headers["X-Robots-Tag"] = "noindex"         # search engines may read this to draw a page, not list it
     return {"items": growth.listing()}
 
 
 @api.get("/shared/{name}")
-async def shared_video(name: str):
+async def shared_video(name: str, response: Response):
     item = growth.find_share(name)
     video = item and growth.shared_video(item)
     if not video:
         raise not_found()
+    response.headers["X-Robots-Tag"] = "noindex"
     return video
 
 
@@ -762,7 +764,7 @@ async def shared_media(name: str, kind: str, index: int):
         raise not_found()
     mime = "audio/wav" if kind == "audio" else "image/png" if path.read_bytes()[1:4] == b"PNG" else "image/jpeg"
     return FileResponse(path, media_type=mime, headers={"Cache-Control": f"{'public' if item['slug'] else 'private'}, max-age=3600",
-                                                         "X-Content-Type-Options": "nosniff"})
+                                                         "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex"})
 
 
 @api.get("/documents/{doc_id}/recap/image/{index}")

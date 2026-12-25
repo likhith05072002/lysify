@@ -162,6 +162,11 @@ def _head(page: str, title: str, summary: str, path: str, index: bool, body: str
     return page.replace('<div id="root"></div>', f'<div id="root">{body}</div>', 1) if body else page
 
 
+def _links(besides: str | None = None) -> str:
+    return "<ul>" + "".join(f'<li><a href="/watch/{v["slug"]}">{html.escape(v["title"])}</a></li>'
+                            for v in listing() if v["slug"] != besides) + "</ul>"
+
+
 def render(page: str, path: str) -> tuple[str, int]:
     """index.html for this address, with its own title, summary and (for videos) its transcript. The app then draws
     over it with the same content."""
@@ -175,12 +180,11 @@ def render(page: str, path: str) -> tuple[str, int]:
         summary = video["summary"] or (words[:150].rsplit(" ", 1)[0] + "…")
         body = (f"<main><h1>{html.escape(video['title'])}</h1><p>{html.escape(summary)}</p>"
                 + "".join(f"<p>{html.escape(s['narration'])}</p>" for s in video["scenes"])
-                + '<p><a href="/">Learn your own material with Lysify</a></p></main>')
+                + '<p><a href="/">Learn your own material with Lysify</a></p>' + _links(item["slug"]) + "</main>")
         shown = f"/watch/{item['slug']}" if item["slug"] else path
         return _head(page, f"{video['title']} · Lysify", summary, shown, bool(item["slug"]), body), 200
     if path == "/":
-        links = "".join(f'<li><a href="/watch/{v["slug"]}">{html.escape(v["title"])}</a></li>' for v in listing())
-        body = f"<main><h1>{html.escape(TITLE)}</h1><p>{html.escape(SUMMARY)}</p><ul>{links}</ul></main>"
+        body = f"<main><h1>{html.escape(TITLE)}</h1><p>{html.escape(SUMMARY)}</p>{_links()}</main>"
         return _head(page, TITLE, SUMMARY, "/", True, body), 200
     if path in ("/privacy", "/terms", "/contact", "/signin"):
         return _head(page, f"{path[1:].replace('signin', 'start learning').capitalize()} · Lysify", SUMMARY, path, path != "/signin"), 200
@@ -188,7 +192,9 @@ def render(page: str, path: str) -> tuple[str, int]:
 
 
 def robots() -> str:
-    return f"User-agent: *\nDisallow: /api/\nDisallow: /app\nSitemap: {SITE}/sitemap.xml\n"
+    """Lesson pages load their words from /api/shared, so a search engine has to be let in there: while it was shut,
+    it replaced every lesson with "Cannot reach Lysify"."""
+    return f"User-agent: *\nAllow: /api/shared\nDisallow: /api/\nDisallow: /app\nSitemap: {SITE}/sitemap.xml\n"
 
 
 def sitemap() -> str:
