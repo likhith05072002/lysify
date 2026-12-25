@@ -3,7 +3,7 @@ engines and link previews can read, and a small command line for the person runn
 
     python -m app.growth report [days]                        the funnel, by day and by where people came from
     python -m app.growth messages                             what people sent through the contact page
-    python -m app.growth make MINUTES plan.txt                make an example video from a list of topics, as a draft
+    python -m app.growth make MINUTES plan.txt                make an example video from topics or notes, as a draft
     python -m app.growth read SHARE                           everything it says and shows: read it before publishing
     python -m app.growth feature SHARE SLUG "Summary"         publish it: listed on the site and for search engines
     python -m app.growth list | hide SLUG
@@ -23,6 +23,7 @@ from . import config, db, recap
 PUBLIC = ("This video is for the public. The viewer has no notes or document, so never mention them, and never call it a "
           "recap. Open with the question it answers. Numbers in an example are invented: say so out loud (\"let's say\", "
           "\"for example\"), and never call them real or measured. Never state a statistic or a study's result as fact.")
+NOTES = 1500                          # a longer file holds the facts to teach; a shorter one only lists topics
 HOUSE = "usr_lysify"                  # owns the example videos made from the command line
 SITE = "https://lysify.online"
 TITLE = "Lysify: an AI tutor you can interrupt"
@@ -234,7 +235,7 @@ async def make_example(minutes: float, topics: str) -> None:
         "id": doc_id, "user_id": HOUSE, "title": topics.splitlines()[0][:150], "kind": "text", "pages": 0, "chapters": [],
         "size_bytes": len(topics), "folder": None, "favorite": False, "created_at": ingest.now(), "last_opened_at": None,
         "progress": 0, "current_lesson_id": None, "current_lesson_title": None, "notice": None, "auto_title": True,
-        "from_plan": True, "brief": "", "goal": None, "level": None,
+        "from_plan": len(topics) < NOTES, "brief": "", "goal": None, "level": None,
         "status": {"stage": "uploading", "percent": 5, "error": None, "scanned_pages": False}})
     await ingest.process(HOUSE, doc_id, topics.encode(), "text")
     doc = db.get("document", doc_id)

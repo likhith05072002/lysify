@@ -13,7 +13,7 @@ export default function Examples() {
     <section id="examples" className="scroll-mt-4 border-t border-line">
       <div className="mx-auto max-w-6xl px-5 py-16 md:py-24">
         <h2 className="max-w-2xl text-3xl font-semibold tracking-tight">It makes the video too</h2>
-        <p className="mt-3 max-w-2xl text-lg text-text-2">Give it a document or a list of topics and it can turn them into a narrated lesson. Lysify made these from a few lines of text.</p>
+        <p className="mt-3 max-w-2xl text-lg text-text-2">Give it a document or a list of topics and it can turn them into a narrated lesson. Lysify made these from short topic lists and notes.</p>
         <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1.7fr_1fr]">
           <div>
             {video.data ? <SharedPlayer name={first.slug} video={video.data} /> : <Skeleton className="aspect-video w-full rounded-xl" />}

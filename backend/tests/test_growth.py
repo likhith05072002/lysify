@@ -160,6 +160,7 @@ def test_a_made_example_stays_a_draft_until_it_is_published(monkeypatch, tmp_pat
 
     async def process(user_id, doc_id, data, kind):
         doc = db.get("document", doc_id)
+        asked["from_plan"] = doc["from_plan"]
         db.put("pages", doc_id, user_id, {"pages": ["Cells use ATP."]})
         db.put("document", doc_id, user_id, {**doc, "status": {"stage": "ready"}})
 
@@ -179,6 +180,10 @@ def test_a_made_example_stays_a_draft_until_it_is_published(monkeypatch, tmp_pat
     assert "noindex" in growth.render(PAGE, f"watch/{draft}")[0]
     growth.main(["feature", draft, "cells-atp", "How cells pay for work."])
     assert growth.listing()[0]["slug"] == "cells-atp" and "/watch/cells-atp" in growth.sitemap()
+    assert asked["from_plan"] is True
+    plan.write_text("Cells use ATP to pay for work. " * 60, encoding="utf-8")
+    growth.main(["make", "4", str(plan)])
+    assert asked["from_plan"] is False                               # real notes are taught as they are, not rewritten
 
 
 def test_removing_a_citation_leaves_a_whole_sentence():
