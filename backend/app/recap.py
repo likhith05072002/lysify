@@ -487,8 +487,9 @@ def wav_seconds(audio: bytes) -> float:
 
 def plain_words(text: str) -> str:
     """Narration for the voice: the web model sometimes adds [name](link) citations; the sources are shown on screen."""
-    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", "", text)
-    text = re.sub(r"https?://\S+", "", text)
+    lead = r"(?:,?\s*\b(?:as\s+\w+\s+(?:on|in|by|at)|according\s+to|see|source:)\s+)?"        # "as detailed on [name](link)"
+    text = re.sub(lead + r"\[([^\]]*)\]\([^)]*\)", "", text, flags=re.I)
+    text = re.sub(r"\s+\(\s*\)", "", re.sub(r"https?://[^\s)]+", "", text))
     return re.sub(r"\s+([,.;:!?])", lambda m: m.group(1), re.sub(r"\s{2,}", " ", text)).strip()
 
 
@@ -587,20 +588,22 @@ async def beyond(material: str) -> dict | None:
         return None
 
 
-async def plan(material: str, brief: str, mode: str = "recap", target_s: float = 240, topics: list[str] | None = None) -> dict:
-    """mode "recap": the main points of the whole course, with a scene that goes beyond it. mode "lecture": one part of
-    the course taught in full. The video lasts about `target_s` seconds and covers every one of `topics`."""
+async def plan(material: str, brief: str, mode: str = "recap", target_s: float = 240, topics: list[str] | None = None,
+               extra: bool = True) -> dict:
+    """mode "recap": the main points of the whole course, with a scene that goes beyond it (unless `extra` is off). mode
+    "lecture": one part of the course taught in full. The video lasts about `target_s` seconds and covers every one of `topics`."""
     lecture = mode == "lecture"
     catalogue = "\n".join(f"- {name}: {info['use']}" for name, info in CATALOGUE.items())
     total, words = video_shape(target_s, lecture)
-    count = total if lecture else total - 1                  # the recap's extra "beyond your notes" scene is one more
+    extra = extra and not lecture
+    count = total - 1 if extra else total                    # the recap's extra "beyond your notes" scene is one more
     listed = "; ".join(dict.fromkeys(t for t in (topics or []) if t))[:1800] or "all of the material"
     prompt = PLAN_PROMPT.format(catalogue=catalogue, count=count, brief=brief or "none", style=depth(words, lecture),
                                 minutes=max(1, round(target_s / 60)), recalls=min(6, count // 7 + 1), topics=listed)
     result, more = await asyncio.gather(asyncio.wait_for(providers.chat_json([
         {"role": "system", "content": prompt}, {"role": "user", "content": f"Material:\n{material}"}],
         max_tokens=min(16000, 2500 + count * round(words * 1.7 + 90))), 240),
-        beyond(material) if not lecture else asyncio.sleep(0))
+        beyond(material) if extra else asyncio.sleep(0))
     more = more if isinstance(more, dict) else None
     scenes = []
     for raw in _list(result.get("scenes"), MAX_SCENES):
@@ -751,7 +754,7 @@ def chapter_pages(pages: list[str], lessons: list[dict]) -> list[str]:
 
 
 async def make(user_id: str, doc_id: str, pages: list[str], brief: str, voice: str, mode: str = "recap",
-               parent: str = "", target_s: float = 240, topics: list[str] | None = None) -> None:
+               parent: str = "", target_s: float = 240, topics: list[str] | None = None, extra: bool = True) -> None:
     """Make the whole recap (or, with mode "lecture", one part of the full video; doc_id is then that part's own key).
     Progress is stored after every scene so the page can show it."""
     if doc_id in running:
@@ -762,7 +765,7 @@ async def make(user_id: str, doc_id: str, pages: list[str], brief: str, voice: s
     db.put("recap", doc_id, user_id, item, parent=parent)
     try:
         material = material_for(pages)
-        planned = await plan(material, brief, mode, target_s, topics)
+        planned = await plan(material, brief, mode, target_s, topics, extra)
         item.update(status="working", title=planned["title"], total=len(planned["scenes"]),
                     scenes=[{"index": i, **s} for i, s in enumerate(planned["scenes"])])
         db.put("recap", doc_id, user_id, item, parent=parent)

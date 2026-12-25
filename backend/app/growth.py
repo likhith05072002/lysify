@@ -3,8 +3,10 @@ engines and link previews can read, and a small command line for the person runn
 
     python -m app.growth report [days]                        the funnel, by day and by where people came from
     python -m app.growth messages                             what people sent through the contact page
-    python -m app.growth make SLUG MINUTES plan.txt "Summary"  make a public example video from a list of topics
-    python -m app.growth list | feature SHARE SLUG "Summary" | hide SLUG
+    python -m app.growth make MINUTES plan.txt                make an example video from a list of topics, as a draft
+    python -m app.growth read SHARE                           everything it says and shows: read it before publishing
+    python -m app.growth feature SHARE SLUG "Summary"         publish it: listed on the site and for search engines
+    python -m app.growth list | hide SLUG
 """
 import asyncio
 import html
@@ -19,7 +21,8 @@ from pathlib import Path
 from . import config, db, recap
 
 PUBLIC = ("This video is for the public. The viewer has no notes or document, so never mention them, and never call it a "
-          "recap. Open with the question it answers.")
+          "recap. Open with the question it answers. Numbers in an example are invented: say so out loud (\"let's say\", "
+          "\"for example\"), and never call them real or measured. Never state a statistic or a study's result as fact.")
 HOUSE = "usr_lysify"                  # owns the example videos made from the command line
 SITE = "https://lysify.online"
 TITLE = "Lysify: an AI tutor you can interrupt"
@@ -223,7 +226,8 @@ def report(days: int) -> str:
     return "\n".join(out)
 
 
-async def make_example(slug: str, minutes: float, topics: str, summary: str) -> None:
+async def make_example(minutes: float, topics: str) -> None:
+    """A draft: it has a link, but nothing lists it until someone has read it and run `feature`."""
     from . import ingest, providers, voices
     doc_id = db.new_id("doc")
     db.put("document", doc_id, HOUSE, {
@@ -238,13 +242,21 @@ async def make_example(slug: str, minutes: float, topics: str, summary: str) -> 
         sys.exit(f"Not made: {doc['status']['error']}")
     lessons = [db.get("lesson", i)["title"] for ch in doc["chapters"] for i in ch["lesson_ids"]]
     await recap.make(HOUSE, doc_id, db.get("pages", doc_id)["pages"], PUBLIC, voices.lesson(None)["engine_voice"],
-                     target_s=minutes * 60, topics=lessons)
+                     target_s=minutes * 60, topics=lessons, extra=False)
     await providers.close()
     item = share(HOUSE, doc_id, None)
     if not shared_video(item):
         sys.exit("The video could not be made.")
-    _feature(item, slug, summary)
-    print(f"{SITE}/watch/{slug}  {shared_video(item)['title']}  {shared_video(item)['seconds']} s")
+    print(words(item))
+
+
+def words(item: dict) -> str:
+    """All that a video says and shows, for checking it."""
+    video = shared_video(item)
+    out = [f"{SITE}/watch/{item['id']}  {video['title']}  {video['seconds']} s"]
+    for s in video["scenes"]:
+        out.append(f"\n[{s['index']} {s['block']}] {s['narration']}\n    {json.dumps(s['data'], ensure_ascii=False)}")
+    return "\n".join(out)
 
 
 def _feature(item: dict, slug: str, summary: str) -> None:
@@ -261,16 +273,18 @@ def main(args: list[str]) -> None:
     elif command == "messages":
         for m in db.find("message"):
             print(json.dumps(m, ensure_ascii=False))
-    elif command == "make" and len(args) == 5:
-        asyncio.run(make_example(args[1], float(args[2]), Path(args[3]).read_text(encoding="utf-8"), args[4]))
+    elif command == "make" and len(args) == 3:
+        asyncio.run(make_example(float(args[1]), Path(args[2]).read_text(encoding="utf-8")))
     elif command == "list":
         for item in featured():
             print(item["id"], item["slug"], item["summary"], sep=" | ")
-    elif command in ("feature", "hide"):
+    elif command in ("feature", "hide", "read"):
         item = find_share(args[1]) if len(args) > 1 else None
         if not item or item["user_id"] != HOUSE:       # a student's video is never listed for them
             sys.exit("No example video by that name.")
-        if command == "feature":
+        if command == "read":
+            print(words(item))
+        elif command == "feature":
             _feature(item, args[2], args[3])
         else:
             db.put("share", item["id"], item["user_id"], {**item, "slug": None}, parent=item["doc_id"])

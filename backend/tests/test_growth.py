@@ -155,6 +155,42 @@ def test_pages_for_search_engines_and_previews():
         assert c.get("/api/shared").json()["items"][0]["slug"] == "cells-atp"
 
 
+def test_a_made_example_stays_a_draft_until_it_is_published(monkeypatch, tmp_path, capsys):
+    asked = {}
+
+    async def process(user_id, doc_id, data, kind):
+        doc = db.get("document", doc_id)
+        db.put("pages", doc_id, user_id, {"pages": ["Cells use ATP."]})
+        db.put("document", doc_id, user_id, {**doc, "status": {"stage": "ready"}})
+
+    async def make(user_id, doc_id, *_, **more):
+        asked.update(more)
+        ready_video(user_id, doc_id)
+
+    monkeypatch.setattr("app.ingest.process", process)
+    monkeypatch.setattr(recap, "make", make)
+    plan = tmp_path / "plan.txt"
+    plan.write_text("Cells\nATP", encoding="utf-8")
+    growth.main(["make", "4", str(plan)])
+    said = capsys.readouterr().out
+    assert "use</b> ATP" in said and asked["extra"] is False        # no "beyond your notes" scene for people without notes
+    assert growth.listing() == [] and "/watch/" not in growth.sitemap()
+    draft = db.find("share", growth.HOUSE)[0]["id"]
+    assert "noindex" in growth.render(PAGE, f"watch/{draft}")[0]
+    growth.main(["feature", draft, "cells-atp", "How cells pay for work."])
+    assert growth.listing()[0]["slug"] == "cells-atp" and "/watch/cells-atp" in growth.sitemap()
+
+
+def test_removing_a_citation_leaves_a_whole_sentence():
+    for before, after in (
+        ("Text that answers your question as detailed on [pinecone.io](https://x.io/a).", "Text that answers your question."),
+        ("It is common, according to [NIST](https://nist.gov).", "It is common."),
+        ("Plants make sugar ([bbc.co.uk](https://bbc.co.uk)).", "Plants make sugar."),
+        ("As seen in cells, energy moves.", "As seen in cells, energy moves."),
+    ):
+        assert recap.plain_words(before) == after
+
+
 def test_search_engines_may_load_what_a_lesson_page_loads():
     """A lesson page is drawn from /api/shared. If robots.txt shuts that, they index an error message instead."""
     rules = RobotFileParser()
