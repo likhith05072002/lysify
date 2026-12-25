@@ -205,7 +205,7 @@ def test_search_engines_may_load_what_a_lesson_page_loads():
     """A lesson page is drawn from /api/shared. If robots.txt shuts that, they index an error message instead."""
     rules = RobotFileParser()
     rules.parse(growth.robots().splitlines())
-    for path in ("/", "/watch/cells-atp", "/api/shared", "/api/shared/cells-atp", "/api/shared/cells-atp/image/1"):
+    for path in ("/", "/api/plans", "/watch/cells-atp", "/api/shared", "/api/shared/cells-atp", "/api/shared/cells-atp/image/1"):
         assert rules.can_fetch("Googlebot", growth.SITE + path), path
     for path in ("/api/documents", "/api/auth/me", "/app/library"):
         assert not rules.can_fetch("Googlebot", growth.SITE + path), path

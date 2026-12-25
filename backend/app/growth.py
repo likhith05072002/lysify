@@ -196,9 +196,9 @@ def render(page: str, path: str) -> tuple[str, int]:
 
 
 def robots() -> str:
-    """Lesson pages load their words from /api/shared, so a search engine has to be let in there: while it was shut,
-    it replaced every lesson with "Cannot reach Lysify"."""
-    return f"User-agent: *\nAllow: /api/shared\nDisallow: /api/\nDisallow: /app\nSitemap: {SITE}/sitemap.xml\n"
+    """Lesson pages load their words from /api/shared, and the home page its prices from /api/plans, so a search
+    engine has to be let in there: while they were shut, it saw "Cannot reach Lysify" instead."""
+    return f"User-agent: *\nAllow: /api/shared\nAllow: /api/plans\nDisallow: /api/\nDisallow: /app\nSitemap: {SITE}/sitemap.xml\n"
 
 
 def sitemap() -> str:

@@ -1216,7 +1216,7 @@ _TYPES = {".wasm": "application/wasm", ".mjs": "text/javascript", ".onnx": "appl
 
 @app.get("/robots.txt")
 async def robots():
-    return PlainTextResponse(growth.robots())
+    return PlainTextResponse(growth.robots(), headers={"Cache-Control": "public, max-age=600"})
 
 
 @app.get("/sitemap.xml")
